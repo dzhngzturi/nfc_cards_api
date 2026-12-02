@@ -4,111 +4,106 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Card;
+use App\Services\CardSubscriptionService;
 use Illuminate\Http\Request;
 
 class CardController extends Controller
 {
-    // GET /api/cards – всички карти на логнатия user
+    /**
+     * GET /api/cards
+     * Клиентът вижда само собствените си карти.
+     */
     public function index(Request $request)
     {
-        $user = $request->user();
-
-        $cards = Card::where('user_id', $user->id)
-            ->with('profile')
-            ->orderBy('id', 'desc')
+        $cards = Card::query()
+            ->where('user_id', $request->user()->id)
+            ->with(['profile', 'user.profile'])
+            ->orderByDesc('id')
             ->get();
 
         return response()->json($cards);
     }
 
-    // POST /api/cards – създаване на карта
-    public function store(Request $request)
-    {
-        $user = $request->user();
-
-        $data = $request->validate([
-            'uid'        => 'required|string|max:255|unique:cards,uid',
-            'label'      => 'nullable|string|max:255',
-            'profile_id' => 'nullable|exists:profiles,id',
-            'status'     => 'nullable|in:active,inactive',
-        ]);
-
-        // ако profile_id не е подаден – ползваме профила на user-а
-        if (empty($data['profile_id']) && $user->profile) {
-            $data['profile_id'] = $user->profile->id;
-        }
-
-        $data['user_id'] = $user->id;
-        $data['status'] = $data['status'] ?? 'active';
-
-        $card = Card::create($data);
-
-        return response()->json($card, 201);
-    }
-
-    // GET /api/cards/{card}
+    /**
+     * GET /api/cards/{card}
+     * Клиентът вижда само своя карта.
+     */
     public function show(Request $request, Card $card)
     {
         $this->authorizeCard($request, $card);
 
-        $card->load('profile');
+        $card->load(['profile', 'user.profile']);
 
         return response()->json($card);
     }
 
-    // PUT /api/cards/{card}
-    public function update(Request $request, Card $card)
+    /**
+     * GET /api/public/cards/{uid}
+     * Публично сканиране чрез NFC или QR.
+     */
+    public function scan(string $uid, CardSubscriptionService $subscriptionService)
     {
-        $this->authorizeCard($request, $card);
-
-        $data = $request->validate([
-            'label'      => 'nullable|string|max:255',
-            'profile_id' => 'nullable|exists:profiles,id',
-            'status'     => 'nullable|in:active,inactive',
-        ]);
-
-        $card->fill($data);
-        $card->save();
-
-        return response()->json($card);
-    }
-
-    // DELETE /api/cards/{card}
-    public function destroy(Request $request, Card $card)
-    {
-        $this->authorizeCard($request, $card);
-
-        $card->delete();
-
-        return response()->json(['message' => 'Deleted']);
-    }
-
-    // ПУБЛИЧЕН endpoint – сканиране по UID
-    // GET /api/public/cards/{uid}
-    public function scan(string $uid)
-    {
-        $card = Card::where('uid', $uid)
+        $card = Card::query()
+            ->where('uid', $uid)
             ->where('status', 'active')
-            ->with('profile')
+            ->with(['profile', 'user.profile'])
             ->firstOrFail();
 
-        $card->last_scanned_at = now();
-        $card->save();
+        $profile = $card->profile
+            ?? $card->user?->profile;
+
+        if (! $profile || ! $profile->is_public) {
+            abort(404);
+        }
+
+        $hasActiveSubscription = $subscriptionService->isActive($profile);
+
+        if (! $hasActiveSubscription) {
+            return response()->json([
+                'message' => 'Абонаментът на тази дигитална визитка е изтекъл или не е активиран.',
+                'code' => 'SUBSCRIPTION_REQUIRED',
+            ], 403);
+        }
+
+        $card->forceFill([
+            'last_scanned_at' => now(),
+        ])->save();
 
         return response()->json([
-            'card'    => [
-                'id'    => $card->id,
-                'uid'   => $card->uid,
+            'card' => [
+                'id' => $card->id,
+                'uid' => $card->uid,
                 'label' => $card->label,
             ],
-            'profile' => $card->profile,
+            'profile' => $profile->only([
+                'id',
+                'full_name',
+                'job_title',
+                'company',
+                'avatar_url',
+                'avatar_position',
+                'cover_image_url',
+                'cover_position',
+                'bio',
+                'phone',
+                'email',
+                'website',
+                'social_links',
+                'mode',
+                'jumplink_url',
+                'slug',
+            ]),
         ]);
     }
 
-    // малък helper за авторизация
-    protected function authorizeCard(Request $request, Card $card): void
-    {
-        if ($card->user_id !== $request->user()->id) {
+    /**
+     * Проверка за собственост.
+     */
+    protected function authorizeCard(
+        Request $request,
+        Card $card
+    ): void {
+        if ((int) $card->user_id !== (int) $request->user()->id) {
             abort(403, 'Forbidden');
         }
     }

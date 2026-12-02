@@ -29,7 +29,7 @@ return new class extends Migration
             // JSON s social links: { "linkedin": "...", "instagram": "...", ... }
             $table->json('social_links')->nullable();
 
-            // future: režimi (standard, direct, connect, jumplink)
+            // future: režimi (standard, exchange, connect, jumplink)
             $table->string('mode')->default('standard');
             $table->string('jumplink_url')->nullable();
 

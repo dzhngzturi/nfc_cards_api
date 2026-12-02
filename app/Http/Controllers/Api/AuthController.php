@@ -18,20 +18,25 @@ class AuthController extends Controller
         $validated = $request->validate([
             'name'     => 'required|string|max:255',
             'email'    => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:6|confirmed', // password + password_confirmation
+            'password' => 'required|string|min:6|confirmed',
         ]);
 
         $user = User::create([
             'name'     => $validated['name'],
             'email'    => $validated['email'],
-            'password' => $validated['password'], // cast 'hashed' го хешира автоматично
+            'password' => $validated['password'],
         ]);
 
-        // Създаваме token за API (ако искаш token-based, не cookie)
         $token = $user->createToken('api-token')->plainTextToken;
 
         return response()->json([
-            'user'  => $user,
+            'user'  => [
+                'id'    => $user->id,
+                'name'  => $user->name,
+                'email' => $user->email,
+                'role'  => $user->role ?? 'user',
+                'permissions' => $user->role === 'admin' ? ($user->permissions ?? []) : [],
+            ],
             'token' => $token,
         ], 201);
     }
@@ -48,31 +53,35 @@ class AuthController extends Controller
 
         $user = User::where('email', $validated['email'])->first();
 
-        if (! $user || ! Hash::check($validated['password'], $user->password)) {
+        if (! $user || ! $user->is_active || ! Hash::check($validated['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Невалидни данни за вход.'],
             ]);
         }
 
-        // Изтриваме старите токени (по желание)
+        // Delete old tokens
         $user->tokens()->delete();
 
         $token = $user->createToken('api-token')->plainTextToken;
 
         return response()->json([
-            'user'  => $user,
             'token' => $token,
+            'user'  => [
+                'id'    => $user->id,
+                'name'  => $user->name,
+                'email' => $user->email,
+                'role'  => $user->role ?? 'user',
+                'permissions' => $user->role === 'admin' ? ($user->permissions ?? []) : [],
+            ],
         ]);
     }
 
     /**
-     * Logout user (delete tokens)
+     * Logout user
      */
     public function logout(Request $request)
     {
-        $user = $request->user();
-
-        if ($user) {
+        if ($user = $request->user()) {
             $user->tokens()->delete();
         }
 
@@ -84,6 +93,14 @@ class AuthController extends Controller
      */
     public function me(Request $request)
     {
-        return response()->json($request->user());
+        $user = $request->user();
+
+        return response()->json([
+            'id'    => $user->id,
+            'name'  => $user->name,
+            'email' => $user->email,
+            'role'  => $user->role ?? 'user',
+            'permissions' => $user->role === 'admin' ? ($user->permissions ?? []) : [],
+        ]);
     }
 }

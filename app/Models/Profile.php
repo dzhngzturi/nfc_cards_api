@@ -15,21 +15,25 @@ class Profile extends Model
         'job_title',
         'company',
         'avatar_url',
+        'avatar_position',
         'cover_image_url',
+        'cover_position',
         'bio',
         'phone',
         'email',
         'website',
         'social_links',
-        'mode',
+        'mode',          // standard | exchange | connect | jumplink
         'jumplink_url',
-        'slug',
         'is_public',
+        'slug',
     ];
 
     protected $casts = [
         'social_links' => 'array',
         'is_public'    => 'boolean',
+        'avatar_position' => 'float',
+        'cover_position'  => 'float',
     ];
 
     public function user()
@@ -39,7 +43,11 @@ class Profile extends Model
 
     public function cards()
     {
-        return $this->hasMany(Card::class);
+        return $this->hasMany(Card::class, 'profile_id');
     }
 
+    public function subscriptions()
+    {
+        return $this->hasMany(Subscription::class, 'profile_id');
+    }
 }

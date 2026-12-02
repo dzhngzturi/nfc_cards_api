@@ -22,3 +22,20 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Environment files
+.env.*
+!.env.example
+
+# Backup files
+*.zip
+*.rar
+*.7z
+*.sql
+*.sqlite
+*.sqlite3
+*.bak
+
+# Private keys
+*.pem
+*.key

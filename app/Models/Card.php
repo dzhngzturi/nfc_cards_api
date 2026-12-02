@@ -11,7 +11,7 @@ class Card extends Model
 
     protected $fillable = [
         'user_id',
-        'profile_id',
+        'profile_id',     // ← добави това
         'uid',
         'label',
         'status',
@@ -29,6 +29,16 @@ class Card extends Model
 
     public function profile()
     {
-        return $this->belongsTo(Profile::class);
+        return $this->belongsTo(Profile::class, 'profile_id');
+    }
+
+    public function events()
+    {
+        return $this->hasMany(\App\Models\CardEvent::class);
+    }
+
+    public function leads()
+    {
+        return $this->hasMany(\App\Models\ContactLead::class);
     }
 }

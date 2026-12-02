@@ -12,11 +12,9 @@ return new class extends Migration
             $table->id();
 
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
-            $table->foreignId('profile_id')->nullable()->constrained()->onDelete('set null');
-
+           $table->unsignedBigInteger('profile_id')->nullable(); // Връзка към профила на потребителя
             // UID на NFC/QR картата – трябва да е уникален
             $table->string('uid')->unique();
-
             $table->string('label')->nullable(); // напр. "Main black card"
             $table->enum('status', ['active', 'inactive'])->default('active');
 

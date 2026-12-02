@@ -1,0 +1,223 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Profile;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class ProfileTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function login(): User
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        return $user;
+    }
+
+    public function test_guest_cannot_access_profile(): void
+    {
+        $this->getJson('/api/profile')->assertUnauthorized();
+
+        $this->putJson('/api/profile', [
+            'full_name' => 'Test User',
+        ])->assertUnauthorized();
+    }
+
+    public function test_user_can_load_own_profile(): void
+    {
+        $user = $this->login();
+
+        $this->getJson('/api/profile')
+            ->assertOk()
+            ->assertJsonPath('user_id', $user->id);
+
+        $this->assertDatabaseHas('profiles', [
+            'user_id' => $user->id,
+        ]);
+    }
+
+    public function test_user_can_update_profile(): void
+    {
+        $user = $this->login();
+
+        $this->putJson('/api/profile', [
+            'full_name' => 'Ivan Petrov',
+            'job_title' => 'Developer',
+            'company' => 'TURITECH',
+            'mode' => 'standard',
+            'social_links' => [
+                'linkedin' => 'https://linkedin.com/in/example',
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('full_name', 'Ivan Petrov')
+            ->assertJsonPath('company', 'TURITECH');
+
+        $this->assertDatabaseHas('profiles', [
+            'user_id' => $user->id,
+            'full_name' => 'Ivan Petrov',
+        ]);
+    }
+
+    public function test_invalid_profile_data_is_rejected(): void
+    {
+        $this->login();
+
+        $this->putJson('/api/profile', [
+            'email' => 'invalid-email',
+            'mode' => 'invalid-mode',
+            'avatar_position' => 150,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'email',
+                'mode',
+                'avatar_position',
+            ]);
+    }
+
+    public function test_user_can_upload_avatar(): void
+    {
+        Storage::fake('public');
+        $user = $this->login();
+
+        $response = $this->post('/api/profile/avatar', [
+            'avatar' => UploadedFile::fake()->image('avatar.jpg'),
+            'position' => 35,
+        ], ['Accept' => 'application/json']);
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('profile.avatar_position', 35);
+
+        $path = Profile::where('user_id', $user->id)
+            ->firstOrFail()
+            ->avatar_url;
+
+        $this->assertNotNull($path);
+        $this->assertTrue(Storage::disk('public')->exists($path));
+    }
+
+    public function test_user_can_delete_avatar(): void
+    {
+        Storage::fake('public');
+        $user = $this->login();
+
+        $path = UploadedFile::fake()
+            ->image('avatar.jpg')
+            ->store('avatars', 'public');
+        Profile::updateOrCreate(
+            ['user_id' => $user->id],
+            [
+                'full_name' => 'Test User',
+                'slug' => 'test-user-' . $user->id,
+                'avatar_url' => $path,
+            ]
+        );
+
+        $user->unsetRelation('profile');
+
+        $this->assertTrue(Storage::disk('public')->exists($path));
+        $this->assertDatabaseHas('profiles', [
+            'user_id' => $user->id,
+            'avatar_url' => $path,
+        ]);
+        $this->deleteJson('/api/profile/avatar')
+            ->assertOk()
+            ->assertJsonPath('profile.avatar_url', null);
+
+        $this->assertFalse(Storage::disk('public')->exists($path));
+    }
+
+    public function test_user_can_upload_cover(): void
+    {
+        Storage::fake('public');
+        $user = $this->login();
+
+        $response = $this->post('/api/profile/cover', [
+            'cover' => UploadedFile::fake()->image('cover.jpg'),
+            'position' => 65,
+        ], ['Accept' => 'application/json']);
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('profile.cover_position', 65);
+
+        $path = Profile::where('user_id', $user->id)
+            ->firstOrFail()
+            ->cover_image_url;
+
+        $this->assertNotNull($path);
+        $this->assertTrue(Storage::disk('public')->exists($path));
+    }
+
+    public function test_user_can_delete_cover(): void
+    {
+        Storage::fake('public');
+        $user = $this->login();
+
+        $path = UploadedFile::fake()
+            ->image('cover.jpg')
+            ->store('covers', 'public');
+        Profile::updateOrCreate(
+            ['user_id' => $user->id],
+            [
+                'full_name' => 'Test User',
+                'slug' => 'test-user-' . $user->id,
+                'cover_image_url' => $path,
+            ]
+        );
+
+        $user->unsetRelation('profile');
+
+        $this->assertTrue(Storage::disk('public')->exists($path));
+        $this->deleteJson('/api/profile/cover')
+            ->assertOk()
+            ->assertJsonPath('profile.cover_image_url', null);
+
+        $this->assertFalse(Storage::disk('public')->exists($path));
+    }
+
+
+    public function test_user_cannot_modify_another_users_profile(): void
+    {
+        $owner = User::factory()->create();
+
+        // Профилът вече е създаден автоматично от User модела.
+        Profile::updateOrCreate(
+            ['user_id' => $owner->id],
+            [
+                'full_name' => 'Original Owner',
+                'slug' => 'original-owner-' . $owner->id,
+            ]
+        );
+
+        $user = $this->login();
+
+        $this->putJson('/api/profile', [
+            'full_name' => 'Different User',
+        ])
+            ->assertOk()
+            ->assertJsonPath('user_id', $user->id)
+            ->assertJsonPath('full_name', 'Different User');
+
+        // Чуждият профил трябва да остане непроменен.
+        $this->assertDatabaseHas('profiles', [
+            'user_id' => $owner->id,
+            'full_name' => 'Original Owner',
+        ]);
+
+        // Всеки потребител трябва да има точно един профил.
+        $this->assertDatabaseCount('profiles', 2);
+    }
+}
