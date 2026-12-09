@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\ProductVariant;
+use App\Http\Requests\Orders\StoreOrderRequest;
+use App\Http\Requests\Orders\ConfirmOrderRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -19,34 +21,9 @@ use App\Models\SiteSetting;
 class OrderController extends Controller
 {
 
-    public function store(Request $request)
+    public function store(StoreOrderRequest $request)
     {
-        $data = $request->validate([
-            'customer_name' => ['required', 'string', 'max:255'],
-            'customer_email' => ['required', 'email', 'max:255'],
-            'customer_phone' => ['required', 'string', 'max:255'],
-            'shipping_address' => ['required', 'string', 'max:500'],
-            'currency' => ['nullable', 'in:EUR'],
-            'payment_method' => [
-                'required',
-                'string',
-                'in:cash_on_delivery,bank_transfer',
-            ],
-            'items' => ['required', 'array', 'min:1', 'max:50'],
-            'items.*.product_id' => ['nullable', 'integer', 'min:1'],
-            'items.*.product_variant_id' => ['nullable', 'integer', 'min:1'],
-            'items.*.quantity' => [
-                'required',
-                'integer',
-                'min:1',
-                'max:100',
-            ],
-            'items.*.customization' => [
-                'nullable',
-                'string',
-                'max:5000',
-            ],
-        ]);
+        $data = $request->validated();
 
         $paymentMethods = SiteSetting::paymentMethods();
 
@@ -334,35 +311,38 @@ class OrderController extends Controller
         );
     }
 
-    public function confirm(Request $request)
+
+    public function confirm(ConfirmOrderRequest $request)
     {
-        $data = $request->validate([
-            'order_id' => ['required', 'integer'],
-            'token' => ['required', 'string'],
-        ]);
+        $data = $request->validated();
 
-        $order = Order::findOrFail($data['order_id']);
+        return DB::transaction(function () use ($data) {
+            $order = Order::query()
+                ->lockForUpdate()
+                ->findOrFail($data['order_id']);
 
-        if (
-            ! $order->email_confirm_token ||
-            ! hash_equals(
-                $order->email_confirm_token,
-                $data['token']
-            )
-        ) {
+            if (
+                $order->email_confirmed_at !== null ||
+                ! $order->email_confirm_token ||
+                ! hash_equals(
+                    $order->email_confirm_token,
+                    $data['token']
+                )
+            ) {
+                return response()->json([
+                    'message' => 'Линкът за потвърждение е невалиден или вече е използван.',
+                ], 422);
+            }
+
+            $order->update([
+                'email_confirmed_at' => now(),
+                'email_confirm_token' => null,
+            ]);
+
             return response()->json([
-                'message' => 'Invalid token',
-            ], 422);
-        }
-
-        $order->update([
-            'email_confirmed_at' => now(),
-            'email_confirm_token' => null,
-        ]);
-
-        return response()->json([
-            'ok' => true,
-        ]);
+                'ok' => true,
+            ]);
+        });
     }
 
     public function show(Request $request, int $id)

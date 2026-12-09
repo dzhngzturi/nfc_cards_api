@@ -6,15 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\SubscriptionNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Http\Requests\Admin\ListSubscriptionNotificationsRequest;
 
 class AdminSubscriptionNotificationController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(ListSubscriptionNotificationsRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'unread_only' => ['sometimes', 'boolean'],
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-        ]);
+        $validated = $request->validated();
 
         $query = SubscriptionNotification::query()
             ->where('channel', 'admin')

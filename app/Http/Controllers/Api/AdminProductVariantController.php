@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreProductVariantRequest;
+use App\Http\Requests\Admin\UpdateProductVariantRequest;
+use App\Http\Requests\Admin\ReorderProductVariantsRequest;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 class AdminProductVariantController extends Controller
 {
@@ -31,30 +32,10 @@ class AdminProductVariantController extends Controller
     }
 
     public function store(
-        Request $request,
+        StoreProductVariantRequest $request,
         Product $product
     ): JsonResponse {
-        $data = $request->validate([
-            'slug' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('product_variants', 'slug')
-                    ->where('product_id', $product->id),
-            ],
-            'name' => ['required', 'string', 'max:255'],
-            'price_cents' => [
-                'required',
-                'integer',
-                'min:0',
-                'max:4294967295',
-            ],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-            'is_active' => ['sometimes', 'boolean'],
-            'is_custom_design' => ['sometimes', 'boolean'],
-            'images' => ['nullable', 'array'],
-            'meta' => ['nullable', 'array'],
-        ]);
+        $data = $request->validated();
 
         $variant = $product->variants()->create($data);
 
@@ -62,50 +43,13 @@ class AdminProductVariantController extends Controller
     }
 
     public function update(
-        Request $request,
+        UpdateProductVariantRequest $request,
         Product $product,
         ProductVariant $variant
     ): JsonResponse {
         $this->ensureBelongsToProduct($product, $variant);
 
-        $data = $request->validate([
-            'slug' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('product_variants', 'slug')
-                    ->where('product_id', $product->id)
-                    ->ignore($variant->id),
-            ],
-            'name' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:255',
-            ],
-            'price_cents' => [
-                'sometimes',
-                'integer',
-                'min:0',
-                'max:4294967295',
-            ],
-            'sort_order' => [
-                'sometimes',
-                'integer',
-                'min:0',
-            ],
-            'is_active' => [
-                'sometimes',
-                'boolean',
-            ],
-            'is_custom_design' => [
-                'sometimes',
-                'boolean',
-            ],
-            'images' => ['sometimes', 'nullable', 'array'],
-            'meta' => ['sometimes', 'nullable', 'array'],
-        ]);
+        $data = $request->validated();
 
         $variant->update($data);
 
@@ -131,19 +75,10 @@ class AdminProductVariantController extends Controller
     }
 
     public function reorder(
-        Request $request,
+        ReorderProductVariantsRequest $request,
         Product $product
     ): JsonResponse {
-        $data = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => [
-                'required',
-                'integer',
-                'distinct',
-                Rule::exists('product_variants', 'id')
-                    ->where('product_id', $product->id),
-            ],
-        ]);
+        $data = $request->validated();
 
         DB::transaction(function () use ($data, $product) {
             foreach ($data['ids'] as $position => $id) {

@@ -7,7 +7,8 @@ use App\Models\Card;
 use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use App\Http\Requests\Admin\StoreCardRequest;
+use App\Http\Requests\Admin\UpdateCardRequest;
 use Illuminate\Validation\ValidationException;
 use App\Services\CardSubscriptionService;
 use Illuminate\Support\Facades\DB;
@@ -45,19 +46,9 @@ class AdminCardController extends Controller
     }
 
     /** POST /api/admin/cards */
-    public function store(Request $request)
+    public function store(StoreCardRequest $request)
     {
-        $data = $request->validate([
-            'user_id' => ['required', 'integer', 'exists:users,id'],
-            'profile_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('profiles', 'id')->where('user_id', $request->input('user_id')),
-            ],
-            'uid' => ['required', 'string', 'max:190', 'unique:cards,uid'],
-            'label' => ['nullable', 'string', 'max:190'],
-            'status' => ['nullable', Rule::in(['active', 'inactive'])],
-        ]);
+        $data = $request->validated();
 
         $user = User::with('profile')->findOrFail($data['user_id']);
 
@@ -77,16 +68,9 @@ class AdminCardController extends Controller
     }
 
     /** PUT /api/admin/cards/{card} */
-    public function update(Request $request, Card $card)
+    public function update(UpdateCardRequest $request, Card $card)
     {
-        $data = $request->validate([
-            // The physical NFC/QR card already contains this UID: never change it.
-            'uid' => ['prohibited'],
-            'label' => ['nullable', 'string', 'max:190'],
-            'user_id' => ['sometimes', 'integer', 'exists:users,id'],
-            'profile_id' => ['nullable', 'integer', 'exists:profiles,id'],
-            'status' => ['nullable', Rule::in(['active', 'inactive'])],
-        ]);
+        $data = $request->validated();
 
         $targetUserId = (int) ($data['user_id'] ?? $card->user_id);
 

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreStaffRequest;
+use App\Http\Requests\Admin\UpdateStaffRequest;
+use App\Http\Requests\Admin\UpdateStaffPermissionsRequest;
+use App\Http\Requests\Admin\UpdateStaffStatusRequest;
 use App\Models\User;
 use App\Support\AdminPermissions;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 class AdminStaffController extends Controller
 {
@@ -21,17 +23,9 @@ class AdminStaffController extends Controller
         return response()->json(['staff' => User::where('role', 'admin')->orderBy('id')->get(['id', 'name', 'email', 'role', 'permissions', 'is_active', 'created_at']), 'available_permissions' => AdminPermissions::ALL]);
     }
 
-    public function store(Request $request)
+    public function store(StoreStaffRequest $request)
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:12', 'max:72'],
-            'permissions' => ['present', 'array', 'list'],
-            'permissions.*' => ['required', 'string', 'distinct', Rule::in(AdminPermissions::ALL)],
-            'role' => ['prohibited'],
-            'is_active' => ['prohibited'],
-        ]);
+        $data = $request->validated();
         $user = DB::transaction(function () use ($data) {
             $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password'], 'role' => 'admin']);
             $user->forceFill(['permissions' => $data['permissions']])->save();
@@ -40,33 +34,26 @@ class AdminStaffController extends Controller
         return response()->json(['staff' => $user], 201);
     }
 
-    public function update(Request $request, User $user)
+    public function update(UpdateStaffRequest $request, User $user)
     {
         $this->staff($user);
-        $data = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'role' => ['prohibited'],
-            'permissions' => ['prohibited'],
-            'is_active' => ['prohibited'],
-            'password' => ['prohibited'],
-        ]);
+        $data = $request->validated();
         $user->update($data);
         return response()->json(['staff' => $user->refresh()]);
     }
 
-    public function permissions(Request $request, User $user)
+    public function permissions(UpdateStaffPermissionsRequest $request, User $user)
     {
         $this->staff($user);
-        $data = $request->validate(['permissions' => ['present', 'array', 'list'], 'permissions.*' => ['required', 'string', 'distinct', Rule::in(AdminPermissions::ALL)]]);
+        $data = $request->validated();
         $user->forceFill(['permissions' => $data['permissions']])->save();
         return response()->json(['staff' => $user->refresh()]);
     }
 
-    public function status(Request $request, User $user)
+    public function status(UpdateStaffStatusRequest $request, User $user)
     {
         $this->staff($user);
-        $data = $request->validate(['is_active' => ['required', 'boolean']]);
+        $data = $request->validated();
         DB::transaction(function () use ($user, $data) {
             $user->forceFill(['is_active' => $data['is_active']])->save();
             if (!$user->is_active) {

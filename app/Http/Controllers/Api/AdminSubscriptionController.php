@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Profile;
 use App\Services\CardSubscriptionService;
-use Illuminate\Http\Request;
+use App\Http\Requests\Admin\ListSubscriptionsRequest;
+use App\Http\Requests\Admin\PreviewSubscriptionRenewalRequest;
+use App\Http\Requests\Admin\RenewSubscriptionRequest;
 
 class AdminSubscriptionController extends Controller
 {
@@ -14,7 +16,7 @@ class AdminSubscriptionController extends Controller
      *
      * Списък с клиентски профили и абонаменти.
      */
-    public function index(Request $request, CardSubscriptionService $subscriptionService)
+    public function index(ListSubscriptionsRequest $request, CardSubscriptionService $subscriptionService)
     {
         $query = Profile::query()
             ->with([
@@ -31,7 +33,7 @@ class AdminSubscriptionController extends Controller
                     ->orWhereHas('user', fn($user) => $user->where('role', 'user'));
             });
 
-        $filter = $request->validate(['status' => 'nullable|in:active,expired,not_activated,inactive,not_started'])['status'] ?? null;
+        $filter = $request->validated()['status'] ?? null;
         $counts = ['total' => 0, 'active' => 0, 'expired' => 0, 'not_activated' => 0, 'inactive' => 0, 'not_started' => 0];
         $matchingIds = [];
         // Use the same status rules for counts and filtering, independent of pagination.
@@ -111,29 +113,18 @@ class AdminSubscriptionController extends Controller
      *
      * Подновяване след потвърдено плащане.
      */
-    public function preview(Request $request, Profile $profile, CardSubscriptionService $subscriptionService)
+    public function preview(PreviewSubscriptionRenewalRequest $request, Profile $profile, CardSubscriptionService $subscriptionService)
     {
-        $data = $request->validate(['months' => 'required|integer|in:1,12']);
+        $data = $request->validated();
         return response()->json($subscriptionService->renewalPeriod($profile, (int) $data['months']));
     }
 
     public function renew(
-        Request $request,
+        RenewSubscriptionRequest $request,
         Profile $profile,
         CardSubscriptionService $subscriptionService
     ) {
-        $data = $request->validate([
-            'months' => ['required', 'integer', 'in:1,12'],
-            'idempotency_key' => ['required', 'uuid'],
-            'payment_method' => [
-                'required',
-                'in:cash,bank_transfer',
-            ],
-            'payment_confirmed' => [
-                'required',
-                'accepted',
-            ],
-        ]);
+        $data = $request->validated();
 
         $subscription = $subscriptionService->renew(
             $profile,

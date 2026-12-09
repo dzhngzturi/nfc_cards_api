@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreCategoryRequest;
+use App\Http\Requests\Admin\UpdateCategoryRequest;
+use App\Http\Requests\Admin\ReorderCategoriesRequest;
 use App\Models\Category;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class AdminCategoryController extends Controller
 {
@@ -30,16 +31,9 @@ class AdminCategoryController extends Controller
         );
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(StoreCategoryRequest $request): JsonResponse
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255', 'unique:categories,slug'],
-            'description' => ['nullable', 'string'],
-            'image_url' => ['nullable', 'string', 'max:2048'],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
+        $data = $request->validated();
 
         $data['slug'] = $data['slug'] ?? Str::slug($data['name']);
 
@@ -60,22 +54,9 @@ class AdminCategoryController extends Controller
         return response()->json($category, 201);
     }
 
-    public function update(Request $request, Category $category): JsonResponse
+    public function update(UpdateCategoryRequest $request, Category $category): JsonResponse
     {
-        $data = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'slug' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('categories', 'slug')->ignore($category->id),
-            ],
-            'description' => ['sometimes', 'nullable', 'string'],
-            'image_url' => ['sometimes', 'nullable', 'string', 'max:2048'],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
+        $data = $request->validated();
 
         $category->update($data);
 
@@ -91,17 +72,9 @@ class AdminCategoryController extends Controller
         ]);
     }
 
-    public function reorder(Request $request): JsonResponse
+    public function reorder(ReorderCategoriesRequest $request): JsonResponse
     {
-        $data = $request->validate([
-            'ids' => ['required', 'array'],
-            'ids.*' => [
-                'required',
-                'integer',
-                'distinct',
-                'exists:categories,id',
-            ],
-        ]);
+        $data = $request->validated();
 
         DB::transaction(function () use ($data) {
             foreach ($data['ids'] as $position => $id) {

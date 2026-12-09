@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreProductRequest;
+use App\Http\Requests\Admin\UpdateProductRequest;
+use App\Http\Requests\Admin\ReorderProductsRequest;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class AdminProductController extends Controller
 {
@@ -38,42 +39,9 @@ class AdminProductController extends Controller
         );
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(StoreProductRequest $request): JsonResponse
     {
-        $data = $request->validate([
-            'category_id' => [
-                'nullable',
-                'integer',
-                'exists:categories,id',
-            ],
-            'name' => ['required', 'string', 'max:255'],
-            'slug' => [
-                'nullable',
-                'string',
-                'max:255',
-                'unique:products,slug',
-            ],
-            'description' => ['nullable', 'string'],
-            'price_cents' => ['required', 'integer', 'min:0'],
-            'type' => ['required', 'string', 'max:100'],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
-
-        $data['slug'] = $data['slug']
-            ?? Str::slug($data['name']);
-
-        if ($data['slug'] === '') {
-            return response()->json([
-                'message' => 'Invalid product slug.',
-            ], 422);
-        }
-
-        $request->merge(['slug' => $data['slug']]);
-
-        $request->validate([
-            'slug' => ['required', 'unique:products,slug'],
-        ]);
+        $data = $request->productData();
 
         $product = Product::create($data);
 
@@ -84,56 +52,10 @@ class AdminProductController extends Controller
     }
 
     public function update(
-        Request $request,
+        UpdateProductRequest $request,
         Product $product
     ): JsonResponse {
-        $data = $request->validate([
-            'category_id' => [
-                'sometimes',
-                'nullable',
-                'integer',
-                'exists:categories,id',
-            ],
-            'name' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:255',
-            ],
-            'slug' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('products', 'slug')
-                    ->ignore($product->id),
-            ],
-            'description' => [
-                'sometimes',
-                'nullable',
-                'string',
-            ],
-            'price_cents' => [
-                'sometimes',
-                'integer',
-                'min:0',
-            ],
-            'type' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:100',
-            ],
-            'sort_order' => [
-                'sometimes',
-                'integer',
-                'min:0',
-            ],
-            'is_active' => [
-                'sometimes',
-                'boolean',
-            ],
-        ]);
+        $data = $request->validated();
 
         $product->update($data);
 
@@ -157,17 +79,9 @@ class AdminProductController extends Controller
         ]);
     }
 
-    public function reorder(Request $request): JsonResponse
+    public function reorder(ReorderProductsRequest $request): JsonResponse
     {
-        $data = $request->validate([
-            'ids' => ['required', 'array'],
-            'ids.*' => [
-                'required',
-                'integer',
-                'distinct',
-                'exists:products,id',
-            ],
-        ]);
+        $data = $request->validated();
 
         DB::transaction(function () use ($data) {
             foreach ($data['ids'] as $position => $id) {

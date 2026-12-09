@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreUserRequest;
+use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class AdminUserController extends Controller
 {
@@ -20,27 +21,9 @@ class AdminUserController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(StoreUserRequest $request)
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => [
-                'required',
-                'string',
-                'email',
-                'max:255',
-                'unique:users,email',
-            ],
-            'password' => [
-                'nullable',
-                'string',
-                'min:12',
-            ],
-            'role' => [
-                'sometimes',
-                Rule::in(['user']),
-            ],
-        ]);
+        $data = $request->validated();
 
         $generatedPassword = null;
 
@@ -62,7 +45,7 @@ class AdminUserController extends Controller
         ], 201);
     }
 
-    public function update(Request $request, User $user)
+    public function update(UpdateUserRequest $request, User $user)
     {
         if ($user->isAdmin()) {
             return response()->json([
@@ -70,21 +53,7 @@ class AdminUserController extends Controller
             ], 403);
         }
 
-        $data = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'email' => [
-                'sometimes',
-                'required',
-                'string',
-                'email',
-                'max:255',
-                Rule::unique('users', 'email')->ignore($user->id),
-            ],
-            'role' => [
-                'sometimes',
-                Rule::in(['user']),
-            ],
-        ]);
+        $data = $request->validated();
 
         $user->update($data);
 

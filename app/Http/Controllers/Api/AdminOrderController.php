@@ -4,31 +4,20 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Http\Requests\Admin\ListOrdersRequest;
+use App\Http\Requests\Admin\UpdateOrderStatusRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
+use App\Support\OrderStatus;
 use App\Services\Orders\OrderConfirmationService;
 
 class AdminOrderController extends Controller
 {
-    private const TRANSITIONS = [
-        'pending' => ['confirmed', 'cancelled'],
-        'confirmed' => ['processing', 'cancelled'],
-        'processing' => ['shipped', 'cancelled'],
-        'shipped' => ['completed'],
-        'completed' => [],
-        'cancelled' => [],
-    ];
 
-    public function index(Request $request)
+    public function index(ListOrdersRequest $request)
     {
-        $data = $request->validate([
-            'status' => ['nullable', Rule::in(array_keys(self::TRANSITIONS))],
-            'q' => ['nullable', 'string', 'max:255'],
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
-        ]);
+        $data = $request->validated();
 
         $query = Order::query()
             ->withCount('items');
@@ -74,14 +63,9 @@ class AdminOrderController extends Controller
     }
 
 
-    public function updateStatus(Request $request, Order $order)
+    public function updateStatus(UpdateOrderStatusRequest $request, Order $order)
     {
-        $data = $request->validate([
-            'status' => [
-                'required',
-                Rule::in(array_keys(self::TRANSITIONS)),
-            ],
-        ]);
+        $data = $request->validated();
 
         $next = $data['status'];
 
@@ -92,7 +76,7 @@ class AdminOrderController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                $allowed = self::TRANSITIONS[$order->status] ?? [];
+                $allowed = OrderStatus::TRANSITIONS[$order->status] ?? [];
 
                 if (!in_array($next, $allowed, true)) {
                     return response()->json([
@@ -152,7 +136,7 @@ class AdminOrderController extends Controller
 
     public function markAsPaid(Request $request, Order $order)
     {
-        return \Illuminate\Support\Facades\DB::transaction(
+        return DB::transaction(
             function () use ($request, $order) {
                 $order = Order::query()
                     ->whereKey($order->id)
@@ -197,25 +181,13 @@ class AdminOrderController extends Controller
     }
 
 
-    public function resendConfirmation(Order $order)
-    {
-        if (
-            $order->email_confirmed_at !== null ||
-            in_array($order->status, ['completed', 'cancelled'], true)
-        ) {
-            return response()->json([
-                'message' => 'Confirmation email cannot be resent.',
-            ], 422);
-        }
 
-        // При липсващ токен генерираме нов.
-        if (!$order->email_confirm_token) {
-            $order->email_confirm_token = Str::random(48);
-            $order->save();
-        }
-
+    public function resendConfirmation(
+        Order $order,
+        OrderConfirmationService $confirmationService
+    ) {
         try {
-            app(OrderConfirmationService::class)->queue($order);
+            $queued = $confirmationService->resend($order->id);
         } catch (\Throwable $e) {
             Log::error('Admin order confirmation resend failed', [
                 'order_id' => $order->id,
@@ -223,12 +195,19 @@ class AdminOrderController extends Controller
             ]);
 
             return response()->json([
-                'message' => 'Failed to queue confirmation email.',
+                'message' => 'Неуспешно изпращане на имейл за потвърждение.',
             ], 503);
         }
+
+        if (!$queued) {
+            return response()->json([
+                'message' => 'Имейлът за потвърждение не може да бъде изпратен повторно.',
+            ], 422);
+        }
+
         return response()->json([
             'ok' => true,
-            'message' => 'Confirmation email queued.',
+            'message' => 'Имейлът за потвърждение е добавен в опашката.',
         ]);
     }
 }

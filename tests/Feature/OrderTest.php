@@ -157,8 +157,11 @@ class OrderTest extends TestCase
             ->assertJsonPath('order.id', $orderId);
     }
 
+
     public function test_order_email_can_be_confirmed_once(): void
     {
+        Mail::fake();
+
         $variant = $this->createVariant();
 
         $created = $this->postJson(
@@ -172,10 +175,22 @@ class OrderTest extends TestCase
 
         $token = $order->email_confirm_token;
 
+        $this->assertNotEmpty($token);
+        $this->assertNull($order->email_confirmed_at);
+
         $this->getJson('/api/orders/confirm?' . http_build_query([
             'order_id' => $order->id,
             'token' => 'invalid-token',
-        ]))->assertUnprocessable();
+        ]))->assertUnprocessable()
+            ->assertJsonPath(
+                'message',
+                'Линкът за потвърждение е невалиден или вече е използван.'
+            );
+
+        $order->refresh();
+
+        $this->assertNull($order->email_confirmed_at);
+        $this->assertSame($token, $order->email_confirm_token);
 
         $this->getJson('/api/orders/confirm?' . http_build_query([
             'order_id' => $order->id,
@@ -187,11 +202,84 @@ class OrderTest extends TestCase
 
         $this->assertNotNull($order->email_confirmed_at);
         $this->assertNull($order->email_confirm_token);
+        $this->assertSame('pending', $order->status);
+        $this->assertSame('unpaid', $order->payment_status);
+
+        $confirmedAt = $order->email_confirmed_at;
+
+        $this->travel(1)->minutes();
 
         $this->getJson('/api/orders/confirm?' . http_build_query([
             'order_id' => $order->id,
             'token' => $token,
         ]))->assertUnprocessable();
+
+        $order->refresh();
+
+        $this->assertEquals(
+            $confirmedAt,
+            $order->email_confirmed_at
+        );
+
+        $this->assertNull($order->email_confirm_token);
+        $this->assertSame('pending', $order->status);
+        $this->assertSame('unpaid', $order->payment_status);
+
+        $this->travelBack();
+    }
+
+
+    public function test_confirmation_token_cannot_confirm_another_order(): void
+    {
+        Mail::fake();
+
+        $variant = $this->createVariant();
+
+        $first = $this->postJson(
+            '/api/orders',
+            $this->orderData($variant->id)
+        )->assertCreated();
+
+        $second = $this->postJson(
+            '/api/orders',
+            $this->orderData($variant->id)
+        )->assertCreated();
+
+        $firstOrder = Order::findOrFail(
+            $first->json('order.id')
+        );
+
+        $secondOrder = Order::findOrFail(
+            $second->json('order.id')
+        );
+
+        $firstToken = $firstOrder->email_confirm_token;
+        $secondToken = $secondOrder->email_confirm_token;
+
+        $this->assertNotEmpty($firstToken);
+        $this->assertNotEmpty($secondToken);
+        $this->assertNotSame($firstToken, $secondToken);
+
+        $this->getJson('/api/orders/confirm?' . http_build_query([
+            'order_id' => $secondOrder->id,
+            'token' => $firstToken,
+        ]))->assertUnprocessable();
+
+        $firstOrder->refresh();
+        $secondOrder->refresh();
+
+        $this->assertNull($firstOrder->email_confirmed_at);
+        $this->assertNull($secondOrder->email_confirmed_at);
+
+        $this->assertSame(
+            $firstToken,
+            $firstOrder->email_confirm_token
+        );
+
+        $this->assertSame(
+            $secondToken,
+            $secondOrder->email_confirm_token
+        );
     }
 
 
@@ -253,30 +341,49 @@ class OrderTest extends TestCase
             ->assertJsonPath('order.id', $orderId);
     }
 
+
     public function test_order_confirmation_email_is_queued(): void
     {
         Mail::fake();
+
+        config([
+            'app.frontend_url' => 'https://frontend.example.test',
+        ]);
 
         $variant = $this->createVariant();
 
         $response = $this->postJson(
             '/api/orders',
             $this->orderData($variant->id)
+        )->assertCreated();
+
+        $order = Order::findOrFail(
+            $response->json('order.id')
         );
 
-        $response->assertCreated();
+        $this->assertNotEmpty($order->email_confirm_token);
 
-        $orderId = $response->json('order.id');
+        $expectedUrl = 'https://frontend.example.test/order-confirm?'
+            . http_build_query([
+                'order_id' => $order->id,
+                'token' => $order->email_confirm_token,
+            ]);
 
         Mail::assertQueued(
             ConfirmOrderMail::class,
-            function (ConfirmOrderMail $mail) use ($orderId) {
-                return $mail->order->id === $orderId;
+            function (ConfirmOrderMail $mail) use (
+                $order,
+                $expectedUrl
+            ) {
+                return $mail->order->id === $order->id
+                    && $mail->hasTo($order->customer_email)
+                    && $mail->confirmUrl === $expectedUrl;
             }
         );
 
         Mail::assertQueued(ConfirmOrderMail::class, 1);
     }
+
 
 
     public function test_guest_can_order_product_without_variants(): void
