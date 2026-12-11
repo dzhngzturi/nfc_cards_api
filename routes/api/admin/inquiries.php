@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AdminInquiryController;
+use App\Http\Controllers\Api\Admin\Inquiries\AdminInquiryController;
 
 Route::get('/inquiries', [AdminInquiryController::class, 'index'])->middleware('permission:inquiries.manage');
 

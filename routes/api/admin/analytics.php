@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AdminAnalyticsController;
+use App\Http\Controllers\Api\Admin\Analytics\AdminAnalyticsController;
 
 Route::get('/analytics/overview', [AdminAnalyticsController::class, 'overview'])->middleware('permission:analytics.view');
 

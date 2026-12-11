@@ -1,18 +1,18 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\CardController;
-use App\Http\Controllers\Api\PublicLeadController;
-use App\Http\Controllers\Api\PublicCardEventController;
-use App\Http\Controllers\Api\PublicInquiryController;
-use App\Http\Controllers\Api\ProductController;
-use App\Http\Controllers\Api\OrderController;
-use App\Http\Controllers\Api\ProductVariantController;
-use App\Http\Controllers\Api\UploadController;
-use App\Http\Controllers\Api\PublicSiteController;
-use App\Http\Controllers\Api\CategoryController;
-use App\Http\Controllers\Api\PaymentSettingsController;
+use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Cards\CardController;
+use App\Http\Controllers\Api\Cards\PublicLeadController;
+use App\Http\Controllers\Api\Cards\PublicCardEventController;
+use App\Http\Controllers\Api\Inquiries\PublicInquiryController;
+use App\Http\Controllers\Api\Catalog\ProductController;
+use App\Http\Controllers\Api\Orders\OrderController;
+use App\Http\Controllers\Api\Catalog\ProductVariantController;
+use App\Http\Controllers\Api\Media\UploadController;
+use App\Http\Controllers\Api\Site\PublicSiteController;
+use App\Http\Controllers\Api\Catalog\CategoryController;
+use App\Http\Controllers\Api\Orders\PaymentSettingsController;
 
 // Authentication — само вход
 Route::post('/login', [AuthController::class, 'login'])

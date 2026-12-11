@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\PaymentSettingsController;
+use App\Http\Controllers\Api\Orders\PaymentSettingsController;
 
 Route::get('/payment-settings', [PaymentSettingsController::class, 'index'])->middleware('super_admin');
 

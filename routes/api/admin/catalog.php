@@ -1,9 +1,9 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AdminCategoryController;
-use App\Http\Controllers\Api\AdminProductController;
-use App\Http\Controllers\Api\AdminProductVariantController;
+use App\Http\Controllers\Api\Admin\Catalog\AdminCategoryController;
+use App\Http\Controllers\Api\Admin\Catalog\AdminProductController;
+use App\Http\Controllers\Api\Admin\Catalog\AdminProductVariantController;
 
 Route::get('/categories', [AdminCategoryController::class, 'index'])->middleware('permission:categories.manage');
 

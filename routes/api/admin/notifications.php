@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AdminSubscriptionNotificationController;
+use App\Http\Controllers\Api\Admin\Subscriptions\AdminSubscriptionNotificationController;
 
 Route::get('/subscription-notifications', [
   AdminSubscriptionNotificationController::class,

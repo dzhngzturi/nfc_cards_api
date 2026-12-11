@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AdminCardController;
+use App\Http\Controllers\Api\Admin\Cards\AdminCardController;
 
 Route::get('/cards', [AdminCardController::class, 'index'])->middleware('permission:cards.manage');
 

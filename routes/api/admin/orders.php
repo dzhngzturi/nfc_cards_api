@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AdminOrderController;
+use App\Http\Controllers\Api\Admin\Orders\AdminOrderController;
 
 Route::get('/orders', [AdminOrderController::class, 'index'])->middleware('permission:orders.manage');
 

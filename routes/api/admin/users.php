@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AdminUserController;
+use App\Http\Controllers\Api\Admin\Users\AdminUserController;
 
 Route::get('/users', [AdminUserController::class, 'index'])->middleware('permission:users.manage');
 

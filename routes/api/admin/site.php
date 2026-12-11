@@ -1,8 +1,8 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AdminSiteSectionController;
-use App\Http\Controllers\Api\AdminSiteMediaController;
+use App\Http\Controllers\Api\Admin\Site\AdminSiteSectionController;
+use App\Http\Controllers\Api\Admin\Site\AdminSiteMediaController;
 
 Route::get('/site/sections', [AdminSiteSectionController::class, 'index'])->middleware('permission:site.manage');
 

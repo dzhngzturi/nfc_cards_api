@@ -1,13 +1,13 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\ProfileController;
-use App\Http\Controllers\Api\CardController;
-use App\Http\Controllers\Api\DashboardController;
-use App\Http\Controllers\Api\UploadController;
-use App\Http\Controllers\Api\ContactLeadController;
-use App\Http\Controllers\Api\SubscriptionController;
+use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Profile\ProfileController;
+use App\Http\Controllers\Api\Cards\CardController;
+use App\Http\Controllers\Api\Dashboard\DashboardController;
+use App\Http\Controllers\Api\Media\UploadController;
+use App\Http\Controllers\Api\Cards\ContactLeadController;
+use App\Http\Controllers\Api\Subscriptions\SubscriptionController;
 
 Route::get('/me', [AuthController::class, 'me']);
 Route::post('/logout', [AuthController::class, 'logout']);

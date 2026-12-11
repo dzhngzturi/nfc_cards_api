@@ -1,7 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AdminSubscriptionController;
+use App\Http\Controllers\Api\Admin\Subscriptions\AdminSubscriptionController;
 
 Route::get('/subscriptions', [AdminSubscriptionController::class, 'index'])->middleware('permission:subscriptions.manage');
 Route::get('/subscriptions/{profile}/renew-preview', [AdminSubscriptionController::class, 'preview'])->middleware('permission:subscriptions.manage');
