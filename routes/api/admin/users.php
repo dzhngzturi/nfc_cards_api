@@ -1,0 +1,12 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\AdminUserController;
+
+Route::get('/users', [AdminUserController::class, 'index'])->middleware('permission:users.manage');
+
+Route::post('/users', [AdminUserController::class, 'store'])->middleware('permission:users.manage');
+
+Route::put('/users/{user}', [AdminUserController::class, 'update'])->middleware('permission:users.manage');
+
+Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->middleware('permission:users.manage');
