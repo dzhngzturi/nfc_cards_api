@@ -8,7 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use App\Http\Requests\Admin\SaveSiteSectionRequest;
+use App\Http\Requests\Admin\Site\SaveSiteSectionRequest;
 use App\Services\Site\SiteSectionService;
 
 class AdminSiteSectionController extends Controller

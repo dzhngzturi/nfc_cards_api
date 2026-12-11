@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api\Admin\Orders;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use App\Http\Requests\Admin\ListOrdersRequest;
-use App\Http\Requests\Admin\UpdateOrderStatusRequest;
+use App\Http\Requests\Admin\Orders\ListOrdersRequest;
+use App\Http\Requests\Admin\Orders\UpdateOrderStatusRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;

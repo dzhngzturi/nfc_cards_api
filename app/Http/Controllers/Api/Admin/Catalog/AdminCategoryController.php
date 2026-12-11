@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api\Admin\Catalog;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\StoreCategoryRequest;
-use App\Http\Requests\Admin\UpdateCategoryRequest;
-use App\Http\Requests\Admin\ReorderCategoriesRequest;
+use App\Http\Requests\Admin\Catalog\StoreCategoryRequest;
+use App\Http\Requests\Admin\Catalog\UpdateCategoryRequest;
+use App\Http\Requests\Admin\Catalog\ReorderCategoriesRequest;
 use App\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;

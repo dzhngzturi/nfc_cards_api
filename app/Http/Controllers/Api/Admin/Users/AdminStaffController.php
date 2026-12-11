@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api\Admin\Users;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\StoreStaffRequest;
-use App\Http\Requests\Admin\UpdateStaffRequest;
-use App\Http\Requests\Admin\UpdateStaffPermissionsRequest;
-use App\Http\Requests\Admin\UpdateStaffStatusRequest;
+use App\Http\Requests\Admin\Users\StoreStaffRequest;
+use App\Http\Requests\Admin\Users\UpdateStaffRequest;
+use App\Http\Requests\Admin\Users\UpdateStaffPermissionsRequest;
+use App\Http\Requests\Admin\Users\UpdateStaffStatusRequest;
 use App\Models\User;
 use App\Support\AdminPermissions;
 use Illuminate\Support\Facades\DB;

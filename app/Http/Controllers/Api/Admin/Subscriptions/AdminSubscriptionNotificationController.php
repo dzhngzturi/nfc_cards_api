@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SubscriptionNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Http\Requests\Admin\ListSubscriptionNotificationsRequest;
+use App\Http\Requests\Admin\Subscriptions\ListSubscriptionNotificationsRequest;
 
 class AdminSubscriptionNotificationController extends Controller
 {

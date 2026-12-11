@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Http\Requests\Admin;
+namespace App\Http\Requests\Admin\Subscriptions;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class PreviewSubscriptionRenewalRequest extends FormRequest
+class ListSubscriptionsRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -14,7 +14,7 @@ class PreviewSubscriptionRenewalRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'months' => 'required|integer|in:1,12',
+            'status' => 'nullable|in:active,expired,not_activated,inactive,not_started',
         ];
     }
 }

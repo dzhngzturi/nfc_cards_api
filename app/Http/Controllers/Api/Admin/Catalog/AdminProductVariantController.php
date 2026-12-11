@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api\Admin\Catalog;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\StoreProductVariantRequest;
-use App\Http\Requests\Admin\UpdateProductVariantRequest;
-use App\Http\Requests\Admin\ReorderProductVariantsRequest;
+use App\Http\Requests\Admin\Catalog\StoreProductVariantRequest;
+use App\Http\Requests\Admin\Catalog\UpdateProductVariantRequest;
+use App\Http\Requests\Admin\Catalog\ReorderProductVariantsRequest;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Http\JsonResponse;

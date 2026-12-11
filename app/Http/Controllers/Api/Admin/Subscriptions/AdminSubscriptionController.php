@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Api\Admin\Subscriptions;
 use App\Http\Controllers\Controller;
 use App\Models\Profile;
 use App\Services\CardSubscriptionService;
-use App\Http\Requests\Admin\ListSubscriptionsRequest;
-use App\Http\Requests\Admin\PreviewSubscriptionRenewalRequest;
-use App\Http\Requests\Admin\RenewSubscriptionRequest;
+use App\Http\Requests\Admin\Subscriptions\ListSubscriptionsRequest;
+use App\Http\Requests\Admin\Subscriptions\PreviewSubscriptionRenewalRequest;
+use App\Http\Requests\Admin\Subscriptions\RenewSubscriptionRequest;
 
 class AdminSubscriptionController extends Controller
 {

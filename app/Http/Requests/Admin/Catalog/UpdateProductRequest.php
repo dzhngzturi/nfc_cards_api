@@ -1,32 +1,26 @@
 <?php
 
-namespace App\Http\Requests\Admin;
+namespace App\Http\Requests\Admin\Catalog;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class UpdateProductVariantRequest extends FormRequest
+class UpdateProductRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        abort_unless($this->route('variant')->product_id === $this->route('product')->id, 404);
-
         return true;
     }
 
     public function rules(): array
     {
         $product = $this->route('product');
-        $variant = $this->route('variant');
         return [
-            'slug' => [
+            'category_id' => [
                 'sometimes',
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('product_variants', 'slug')
-                    ->where('product_id', $product->id)
-                    ->ignore($variant->id),
+                'nullable',
+                'integer',
+                'exists:categories,id',
             ],
             'name' => [
                 'sometimes',
@@ -34,11 +28,29 @@ class UpdateProductVariantRequest extends FormRequest
                 'string',
                 'max:255',
             ],
+            'slug' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('products', 'slug')
+                    ->ignore($product->id),
+            ],
+            'description' => [
+                'sometimes',
+                'nullable',
+                'string',
+            ],
             'price_cents' => [
                 'sometimes',
                 'integer',
                 'min:0',
-                'max:4294967295',
+            ],
+            'type' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:100',
             ],
             'sort_order' => [
                 'sometimes',
@@ -49,12 +61,6 @@ class UpdateProductVariantRequest extends FormRequest
                 'sometimes',
                 'boolean',
             ],
-            'is_custom_design' => [
-                'sometimes',
-                'boolean',
-            ],
-            'images' => ['sometimes', 'nullable', 'array'],
-            'meta' => ['sometimes', 'nullable', 'array'],
         ];
     }
 }
