@@ -136,4 +136,67 @@ class AdminCardBusinessRulesTest extends TestCase
             'profile_id' => $newOwner->profile()->firstOrFail()->id,
         ]);
     }
+
+    public function test_card_cannot_be_created_with_another_users_profile(): void
+    {
+        $this->admin();
+
+        $owner = User::factory()->create();
+        $anotherUser = User::factory()->create();
+
+        $anotherProfile = $anotherUser
+            ->profile()
+            ->firstOrFail();
+
+        $this->postJson('/api/admin/cards', [
+            'user_id' => $owner->id,
+            'profile_id' => $anotherProfile->id,
+            'uid' => 'invalid-profile-create-001',
+            'status' => 'active',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('profile_id');
+
+        $this->assertDatabaseMissing('cards', [
+            'uid' => 'invalid-profile-create-001',
+        ]);
+
+        $this->assertDatabaseCount('subscriptions', 0);
+    }
+
+    public function test_invalid_profile_update_preserves_original_card(): void
+    {
+        $this->admin();
+
+        $owner = User::factory()->create();
+        $anotherUser = User::factory()->create();
+
+        $card = $this->createCard(
+            $owner,
+            'invalid-profile-update-001',
+            'inactive'
+        );
+
+        $anotherProfile = $anotherUser
+            ->profile()
+            ->firstOrFail();
+
+        $this->putJson("/api/admin/cards/{$card->id}", [
+            'profile_id' => $anotherProfile->id,
+            'label' => 'Invalid new label',
+            'status' => 'active',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('profile_id');
+
+        $this->assertDatabaseHas('cards', [
+            'id' => $card->id,
+            'user_id' => $owner->id,
+            'profile_id' => $card->profile_id,
+            'label' => 'Test NFC card',
+            'status' => 'inactive',
+        ]);
+
+        $this->assertDatabaseCount('subscriptions', 0);
+    }
 }

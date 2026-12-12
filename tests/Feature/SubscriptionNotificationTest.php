@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\Profile;
 use App\Models\Subscription;
 use App\Models\User;
-use App\Services\SubscriptionNotificationService;
+use App\Services\Subscriptions\SubscriptionNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;

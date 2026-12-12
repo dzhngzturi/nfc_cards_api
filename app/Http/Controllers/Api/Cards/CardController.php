@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api\Cards;
 
 use App\Http\Controllers\Controller;
 use App\Models\Card;
-use App\Services\CardSubscriptionService;
+use App\Services\Subscriptions\CardSubscriptionService;
 use Illuminate\Http\Request;
 
 class CardController extends Controller

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Subscriptions;
 
 use App\Mail\SubscriptionExpirationMail;
 use App\Models\SubscriptionNotification;

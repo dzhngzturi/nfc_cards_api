@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api\Cards;
 use App\Http\Controllers\Controller;
 use App\Models\Card;
 use App\Models\ContactLead;
-use App\Services\CardSubscriptionService;
+use App\Services\Subscriptions\CardSubscriptionService;
 use Illuminate\Http\Request;
 use App\Mail\LeadSubmittedMail;
 use Illuminate\Support\Facades\Mail;

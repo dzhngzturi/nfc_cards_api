@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
+use App\Services\Subscriptions\CardSubscriptionService;
 
 class SubscriptionActivationTest extends TestCase
 {
@@ -210,6 +211,51 @@ class SubscriptionActivationTest extends TestCase
         $card->update(['status' => 'active']);
         Sanctum::actingAs($owner);
         $this->postJson("/api/admin/cards/{$card->id}/activate-subscription")->assertForbidden();
+        $this->assertDatabaseCount('subscriptions', 0);
+    }
+
+    public function test_service_activation_is_idempotent(): void
+    {
+        $owner = User::factory()->create();
+
+        $card = $this->createInactiveCard(
+            $owner,
+            'service-activation-001'
+        );
+
+        $card->update(['status' => 'active']);
+
+        $service = app(CardSubscriptionService::class);
+
+        $service->activateIncludedSubscription($card);
+        $service->activateIncludedSubscription($card);
+
+        $this->assertDatabaseCount('subscriptions', 1);
+
+        $this->assertDatabaseHas('subscriptions', [
+            'profile_id' => $card->profile_id,
+            'plan' => 'included_year',
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_service_does_not_activate_card_without_profile(): void
+    {
+        $owner = User::factory()->create();
+
+        $card = $this->createInactiveCard(
+            $owner,
+            'service-no-profile-001'
+        );
+
+        $card->update([
+            'status' => 'active',
+            'profile_id' => null,
+        ]);
+
+        app(CardSubscriptionService::class)
+            ->activateIncludedSubscription($card);
+
         $this->assertDatabaseCount('subscriptions', 0);
     }
 }

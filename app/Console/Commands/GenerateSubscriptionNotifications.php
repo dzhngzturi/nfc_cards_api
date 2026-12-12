@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Services\SubscriptionNotificationService;
+use App\Services\Subscriptions\SubscriptionNotificationService;
 use Illuminate\Console\Command;
 
 class GenerateSubscriptionNotifications extends Command

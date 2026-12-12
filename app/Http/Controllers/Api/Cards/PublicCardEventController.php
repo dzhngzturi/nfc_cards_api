@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api\Cards;
 use App\Http\Controllers\Controller;
 use App\Models\Card;
 use App\Models\CardEvent;
-use App\Services\CardSubscriptionService;
+use App\Services\Subscriptions\CardSubscriptionService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\Subscriptions;
 
 use App\Http\Controllers\Controller;
-use App\Services\CardSubscriptionService;
+use App\Services\Subscriptions\CardSubscriptionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

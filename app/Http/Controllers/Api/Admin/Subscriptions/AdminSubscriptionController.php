@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api\Admin\Subscriptions;
 
 use App\Http\Controllers\Controller;
 use App\Models\Profile;
-use App\Services\CardSubscriptionService;
+use App\Services\Subscriptions\CardSubscriptionService;
 use App\Http\Requests\Admin\Subscriptions\ListSubscriptionsRequest;
 use App\Http\Requests\Admin\Subscriptions\PreviewSubscriptionRenewalRequest;
 use App\Http\Requests\Admin\Subscriptions\RenewSubscriptionRequest;

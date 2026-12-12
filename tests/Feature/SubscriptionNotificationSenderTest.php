@@ -7,7 +7,7 @@ use App\Models\Profile;
 use App\Models\Subscription;
 use App\Models\SubscriptionNotification;
 use App\Models\User;
-use App\Services\SubscriptionNotificationSender;
+use App\Services\Subscriptions\SubscriptionNotificationSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;

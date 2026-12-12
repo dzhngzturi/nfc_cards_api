@@ -3,19 +3,21 @@
 namespace App\Http\Controllers\Api\Admin\Cards;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Cards\StoreCardRequest;
+use App\Http\Requests\Admin\Cards\UpdateCardRequest;
 use App\Models\Card;
 use App\Models\Profile;
 use App\Models\User;
+use App\Services\Subscriptions\CardSubscriptionService;
 use Illuminate\Http\Request;
-use App\Http\Requests\Admin\Cards\StoreCardRequest;
-use App\Http\Requests\Admin\Cards\UpdateCardRequest;
-use Illuminate\Validation\ValidationException;
-use App\Services\CardSubscriptionService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AdminCardController extends Controller
 {
-    public function __construct(private CardSubscriptionService $subscriptions) {}
+    public function __construct(
+        private CardSubscriptionService $subscriptions
+    ) {}
 
     /** GET /api/admin/cards */
     public function index(Request $request)
@@ -26,22 +28,36 @@ class AdminCardController extends Controller
         ]);
 
         if ($request->filled('user_id')) {
-            $query->where('user_id', (int) $request->input('user_id'));
+            $query->where(
+                'user_id',
+                (int) $request->input('user_id')
+            );
         }
 
         if ($request->filled('search')) {
             $search = $request->input('search');
+
             $query->where(function ($q) use ($search) {
                 $q->where('uid', 'like', "%{$search}%")
                     ->orWhere('label', 'like', "%{$search}%");
             });
         }
 
-        $paginator = $query->orderByDesc('id')->paginate(20);
-        $paginator->getCollection()->transform(function (Card $card) {
-            $card->setAttribute('subscription_summary', $this->subscriptions->getSummary($card->profile));
-            return $card;
-        });
+        $paginator = $query
+            ->orderByDesc('id')
+            ->paginate(20);
+
+        $paginator->getCollection()->transform(
+            function (Card $card) {
+                $card->setAttribute(
+                    'subscription_summary',
+                    $this->subscriptions->getSummary($card->profile)
+                );
+
+                return $card;
+            }
+        );
+
         return response()->json($paginator);
     }
 
@@ -50,107 +66,179 @@ class AdminCardController extends Controller
     {
         $data = $request->validated();
 
-        $user = User::with('profile')->findOrFail($data['user_id']);
+        $card = DB::transaction(function () use ($data): Card {
+            $user = User::with('profile')
+                ->findOrFail($data['user_id']);
 
-        $card = new Card();
-        $card->user_id = $user->id;
-        $card->profile_id = $data['profile_id'] ?? $user->profile?->id;
-        $card->uid = $data['uid'];
-        $card->label = $data['label'] ?? null;
-        $card->status = $data['status'] ?? 'inactive';
+            $profileId = $data['profile_id']
+                ?? $user->profile?->id;
 
-        DB::transaction(function () use ($card) {
+            $this->validateProfileOwnership(
+                $profileId,
+                $user->id
+            );
+
+            $card = new Card();
+
+            $card->user_id = $user->id;
+            $card->profile_id = $profileId;
+            $card->uid = $data['uid'];
+            $card->label = $data['label'] ?? null;
+            $card->status = $data['status'] ?? 'inactive';
+
             $card->save();
-            $this->subscriptions->activateIncludedSubscription($card);
+
+            $this->subscriptions
+                ->activateIncludedSubscription($card);
+
+            return $card;
         });
 
-        return response()->json($card->load(['profile', 'user.profile']), 201);
+        return response()->json(
+            $card->load(['profile', 'user.profile']),
+            201
+        );
     }
 
     /** PUT /api/admin/cards/{card} */
-    public function update(UpdateCardRequest $request, Card $card)
-    {
+    public function update(
+        UpdateCardRequest $request,
+        Card $card
+    ) {
         $data = $request->validated();
 
-        $targetUserId = (int) ($data['user_id'] ?? $card->user_id);
+        $card = DB::transaction(function () use (
+            $card,
+            $data
+        ): Card {
+            $lockedCard = $this->lockCard($card->id);
 
-        if (!empty($data['profile_id'])) {
-            $profileBelongsToUser = Profile::query()
-                ->whereKey($data['profile_id'])
-                ->where('user_id', $targetUserId)
-                ->exists();
+            $targetUserId = (int) (
+                $data['user_id'] ?? $lockedCard->user_id
+            );
 
-            if (!$profileBelongsToUser) {
-                throw ValidationException::withMessages([
-                    'profile_id' => [
-                        'The selected profile does not belong to the selected user.',
-                    ],
-                ]);
+            if (array_key_exists('label', $data)) {
+                $lockedCard->label = $data['label'];
             }
-        }
 
-        if (array_key_exists('label', $data)) {
-            $card->label = $data['label'];
-        }
+            if (array_key_exists('user_id', $data)) {
+                $newUser = User::with('profile')
+                    ->findOrFail($targetUserId);
 
-        if (array_key_exists('user_id', $data)) {
-            $newUser = User::with('profile')->findOrFail($targetUserId);
-            $card->user_id = $newUser->id;
+                $lockedCard->user_id = $newUser->id;
 
-            if (!array_key_exists('profile_id', $data)) {
-                $card->profile_id = $newUser->profile?->id;
+                if (!array_key_exists('profile_id', $data)) {
+                    $lockedCard->profile_id = $newUser->profile?->id;
+                }
             }
-        }
 
-        if (array_key_exists('profile_id', $data)) {
-            $card->profile_id = $data['profile_id'];
-        }
+            if (array_key_exists('profile_id', $data)) {
+                $lockedCard->profile_id = $data['profile_id'];
+            }
 
-        if (array_key_exists('status', $data)) {
-            $card->status = $data['status'];
-        }
+            $this->validateProfileOwnership(
+                $lockedCard->profile_id,
+                $targetUserId
+            );
 
-        DB::transaction(function () use ($card) {
-            $shouldActivate = $card->status === 'active'
-                && ($card->isDirty('status') || $card->isDirty('profile_id'));
+            if (array_key_exists('status', $data)) {
+                $lockedCard->status = $data['status'];
+            }
 
-            $card->save();
+            $shouldActivate = $lockedCard->status === 'active'
+                && (
+                    $lockedCard->isDirty('status')
+                    || $lockedCard->isDirty('profile_id')
+                );
+
+            $lockedCard->save();
 
             if ($shouldActivate) {
-                $this->subscriptions->activateIncludedSubscription($card);
+                $this->subscriptions
+                    ->activateIncludedSubscription($lockedCard);
             }
+
+            return $lockedCard;
         });
 
-        return response()->json($card->load(['profile', 'user.profile']));
+        return response()->json(
+            $card->load(['profile', 'user.profile'])
+        );
     }
 
     /** POST /api/admin/cards/{card}/activate-subscription */
     public function activateSubscription(Card $card)
     {
-        DB::transaction(function () use ($card) {
-            $lockedCard = Card::query()->lockForUpdate()->findOrFail($card->id);
+        $card = DB::transaction(function () use ($card): Card {
+            $lockedCard = $this->lockCard($card->id);
 
-            if ($lockedCard->status !== 'active' || !$lockedCard->profile_id) {
+            if (
+                $lockedCard->status !== 'active'
+                || !$lockedCard->profile_id
+            ) {
                 throw ValidationException::withMessages([
-                    'card' => ['Картата трябва да е активна и свързана с профил.'],
+                    'card' => [
+                        'Картата трябва да е активна и свързана с профил.',
+                    ],
                 ]);
             }
 
-            $this->subscriptions->activateIncludedSubscription($lockedCard);
+            $this->subscriptions
+                ->activateIncludedSubscription($lockedCard);
+
+            return $lockedCard;
         });
 
-        return response()->json($card->refresh()->load(['profile.subscriptions', 'user.profile']));
+        return response()->json(
+            $card->refresh()->load([
+                'profile.subscriptions',
+                'user.profile',
+            ])
+        );
     }
 
     /** DELETE /api/admin/cards/{card} — deactivate, never physically delete. */
     public function destroy(Card $card)
     {
-        $card->status = 'inactive';
-        $card->save();
+        DB::transaction(function () use ($card): void {
+            $lockedCard = $this->lockCard($card->id);
+
+            $lockedCard->status = 'inactive';
+            $lockedCard->save();
+        });
 
         return response()->json([
             'ok' => true,
             'message' => 'Card deactivated',
         ]);
+    }
+
+    private function lockCard(int $cardId): Card
+    {
+        return Card::query()
+            ->lockForUpdate()
+            ->findOrFail($cardId);
+    }
+
+    private function validateProfileOwnership(
+        ?int $profileId,
+        int $userId
+    ): void {
+        if ($profileId === null) {
+            return;
+        }
+
+        $belongsToUser = Profile::query()
+            ->whereKey($profileId)
+            ->where('user_id', $userId)
+            ->exists();
+
+        if (!$belongsToUser) {
+            throw ValidationException::withMessages([
+                'profile_id' => [
+                    'The selected profile does not belong to the selected user.',
+                ],
+            ]);
+        }
     }
 }
