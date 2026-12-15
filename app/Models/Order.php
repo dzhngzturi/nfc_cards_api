@@ -13,6 +13,9 @@ class Order extends Model
         'user_id',
         'guest_token',
 
+        'idempotency_key',
+        'request_hash',
+
         'status',
         'payment_status',
         'payment_provider',
@@ -43,6 +46,8 @@ class Order extends Model
         'guest_token',
         'email_confirm_token',
         'payment_ref',
+        'idempotency_key',
+        'request_hash',
     ];
 
     protected $casts = [

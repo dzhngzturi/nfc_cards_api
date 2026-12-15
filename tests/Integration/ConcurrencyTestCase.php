@@ -4,96 +4,122 @@ namespace Tests\Integration;
 
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
+use Tests\Integration\Support\ConcurrentProcessRunner;
 
 abstract class ConcurrencyTestCase extends IntegrationTestCase
 {
-    protected function createWorker(array $arguments): Process
+    private ConcurrentProcessRunner $runner;
+
+    protected function setUp(): void
     {
-        $process = new Process([
+        parent::setUp();
+        $this->runner = new ConcurrentProcessRunner();
+    }
+
+    protected function createWorker(array $arguments, string $script = 'SubscriptionWorker.php'): Process
+    {
+        return $this->runner->create([
             PHP_BINARY,
-            base_path('tests/Integration/Support/SubscriptionWorker.php'),
+            base_path('tests/Integration/Support/' . $script),
             ...$arguments,
-        ], base_path());
-
-        $process->setTimeout(30);
-
-        return $process;
+        ]);
     }
 
     protected function runConcurrentWorkers(int $profileId, Process ...$workers): void
     {
+        $this->runWithLock('profiles', $profileId, ...$workers);
+    }
+
+    protected function runWithLock(string $table, int $id, Process ...$workers): void
+    {
         DB::beginTransaction();
-
         try {
-            DB::table('profiles')
-                ->where('id', $profileId)
-                ->lockForUpdate()
-                ->first();
-
+            $this->assertNotNull(DB::table($table)->where('id', $id)->lockForUpdate()->first());
             foreach ($workers as $worker) {
-                $worker->start();
+                $this->runner->startProcess($worker);
             }
-
+            $this->runner->waitUntil(function () use ($workers): bool {
+                foreach ($workers as $worker) {
+                    if (preg_match('/^READY\r?$/m', $worker->getErrorOutput()) !== 1) {
+                        return false;
+                    }
+                }
+                return true;
+            });
             foreach ($workers as $worker) {
-                $this->waitUntilReady($worker);
-            }
-
-            foreach ($workers as $worker) {
-                $this->assertTrue(
-                    $worker->isRunning(),
-                    'Worker stopped before releasing the lock.'
-                );
+                $this->assertTrue($worker->isRunning());
             }
         } finally {
             DB::rollBack();
         }
-
         foreach ($workers as $worker) {
             $worker->wait();
+            $this->assertTrue($worker->isSuccessful(), $worker->getErrorOutput());
+        }
+    }
 
-            $this->assertTrue(
-                $worker->isSuccessful(),
-                $worker->getErrorOutput()
+    protected function runWithBarrier(
+        string $barrier,
+        Process ...$workers
+    ): void {
+        try {
+            foreach ($workers as $worker) {
+                $this->runner->startProcess($worker);
+            }
+
+            $this->runner->waitUntil(
+                function () use ($workers): bool {
+                    foreach ($workers as $worker) {
+                        if (
+                            preg_match(
+                                '/^INSERT_READY\r?$/m',
+                                $worker->getErrorOutput()
+                            ) !== 1
+                        ) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }
             );
+
+            foreach ($workers as $worker) {
+                $this->assertTrue($worker->isRunning());
+            }
+
+            $this->assertTrue(touch($barrier));
+
+            foreach ($workers as $worker) {
+                $worker->wait();
+
+                $this->assertTrue(
+                    $worker->isSuccessful(),
+                    $worker->getErrorOutput()
+                );
+            }
+        } finally {
+            $this->runner->stopAll();
+
+            if (is_file($barrier)) {
+                unlink($barrier);
+            }
         }
     }
 
     protected function workerResult(Process $worker): array
     {
-        return json_decode(
-            $worker->getOutput(),
-            true,
-            512,
-            JSON_THROW_ON_ERROR
-        );
+        return $this->runner->result($worker);
     }
 
-    private function waitUntilReady(Process $process, float $timeout = 10.0): void
+    protected function tearDown(): void
     {
-        $deadline = microtime(true) + $timeout;
-
-        while (microtime(true) < $deadline) {
-            $process->checkTimeout();
-
-            $output = $process->getErrorOutput();
-
-            if (preg_match('/^READY\r?$/m', $output) === 1) {
-                return;
+        try {
+            if (isset($this->runner)) {
+                $this->runner->stopAll();
             }
-
-            if (! $process->isRunning()) {
-                $this->fail(
-                    'Worker stopped before sending READY: '
-                        . $process->getErrorOutput()
-                );
-            }
-
-            usleep(10000);
+        } finally {
+            parent::tearDown();
         }
-
-        $this->fail(
-            'Worker did not send READY within the timeout: '
-                . $process->getErrorOutput()
-        );
     }
 }

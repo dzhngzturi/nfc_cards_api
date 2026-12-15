@@ -3,17 +3,24 @@
 namespace App\Http\Controllers\Api\Admin\Orders;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
 use App\Http\Requests\Admin\Orders\ListOrdersRequest;
 use App\Http\Requests\Admin\Orders\UpdateOrderStatusRequest;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use App\Support\OrderStatus;
+use App\Models\Order;
 use App\Services\Orders\OrderConfirmationService;
+use App\Services\Orders\OrderLifecycleService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use DomainException;
+use Throwable;
 
 class AdminOrderController extends Controller
 {
+    private const ORDER_RELATIONS = [
+        'items',
+        'user',
+        'confirmedByAdmin:id,name',
+        'paymentRecordedByAdmin:id,name',
+    ];
 
     public function index(ListOrdersRequest $request)
     {
@@ -48,147 +55,73 @@ class AdminOrderController extends Controller
         ]);
     }
 
-
     public function show(Order $order)
     {
-        return response()->json([
-            'ok' => true,
-            'order' => $order->load([
-                'items',
-                'user',
-                'confirmedByAdmin:id,name',
-                'paymentRecordedByAdmin:id,name',
-            ]),
-        ]);
+        return $this->orderResponse($order);
     }
 
-
-    public function updateStatus(UpdateOrderStatusRequest $request, Order $order)
-    {
+    public function updateStatus(
+        UpdateOrderStatusRequest $request,
+        Order $order,
+        OrderLifecycleService $lifecycleService
+    ) {
         $data = $request->validated();
 
-        $next = $data['status'];
+        try {
+            $order = $lifecycleService->updateStatus(
+                (int) $order->id,
+                $data['status']
+            );
+        } catch (DomainException $e) {
+            return $this->businessError($e);
+        }
 
-        return DB::transaction(
-            function () use ($order, $next) {
-                $order = Order::query()
-                    ->whereKey($order->id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                $allowed = OrderStatus::TRANSITIONS[$order->status] ?? [];
-
-                if (!in_array($next, $allowed, true)) {
-                    return response()->json([
-                        'message' => 'Invalid order status transition.',
-                    ], 422);
-                }
-
-                if (
-                    $next === 'confirmed' &&
-                    $order->email_confirmed_at === null
-                ) {
-                    return response()->json([
-                        'message' => 'Customer email is not confirmed.',
-                    ], 422);
-                }
-
-                $order->update(['status' => $next]);
-
-                return response()->json([
-                    'ok' => true,
-                    'order' => $order->load(['items', 'user', 'confirmedByAdmin:id,name']),
-                ]);
-            }
-        );
+        return $this->orderResponse($order, false);
     }
 
+    public function confirmManually(
+        Request $request,
+        Order $order,
+        OrderLifecycleService $lifecycleService
+    ) {
+        try {
+            $order = $lifecycleService->confirmManually(
+                (int) $order->id,
+                (int) $request->user()->id
+            );
+        } catch (DomainException $e) {
+            return $this->businessError($e);
+        }
 
-    public function confirmManually(Request $request, Order $order)
-    {
-        return DB::transaction(
-            function () use ($request, $order) {
-                $order = Order::query()
-                    ->whereKey($order->id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                if ($order->status !== 'pending') {
-                    return response()->json([
-                        'message' => 'Only pending orders can be confirmed manually.',
-                    ], 422);
-                }
-
-                $order->update([
-                    'status' => 'confirmed',
-                    'admin_confirmed_at' => now(),
-                    'confirmed_by_admin_id' => $request->user()->id,
-                ]);
-
-                return response()->json([
-                    'ok' => true,
-                    'order' => $order->load(['items', 'user', 'confirmedByAdmin:id,name']),
-                ]);
-            }
-        );
+        return $this->orderResponse($order, false);
     }
 
+    public function markAsPaid(
+        Request $request,
+        Order $order,
+        OrderLifecycleService $lifecycleService
+    ) {
+        try {
+            $order = $lifecycleService->markAsPaid(
+                (int) $order->id,
+                (int) $request->user()->id
+            );
+        } catch (DomainException $e) {
+            return $this->businessError($e);
+        }
 
-    public function markAsPaid(Request $request, Order $order)
-    {
-        return DB::transaction(
-            function () use ($request, $order) {
-                $order = Order::query()
-                    ->whereKey($order->id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                if ($order->payment_status === 'paid') {
-                    return response()->json([
-                        'message' => 'Поръчката вече е отбелязана като платена.',
-                    ], 422);
-                }
-
-                if ($order->status === 'cancelled') {
-                    return response()->json([
-                        'message' => 'Отказана поръчка не може да бъде отбелязана като платена.',
-                    ], 422);
-                }
-
-                if ($order->payment_status !== 'unpaid') {
-                    return response()->json([
-                        'message' => 'Текущият статус на плащането не позволява ръчно потвърждение.',
-                    ], 422);
-                }
-
-                $order->update([
-                    'payment_status' => 'paid',
-                    'paid_at' => now(),
-                    'payment_recorded_by_admin_id' => $request->user()->id,
-                ]);
-
-                return response()->json([
-                    'ok' => true,
-                    'order' => $order->load([
-                        'items',
-                        'user',
-                        'confirmedByAdmin:id,name',
-                        'paymentRecordedByAdmin:id,name',
-                    ]),
-                ]);
-            }
-        );
+        return $this->orderResponse($order);
     }
-
-
 
     public function resendConfirmation(
         Order $order,
         OrderConfirmationService $confirmationService
     ) {
         try {
-            $queued = $confirmationService->resend($order->id);
-        } catch (\Throwable $e) {
+            $queued = $confirmationService->resend(
+                (int) $order->id
+            );
+        } catch (Throwable $e) {
             Log::error('Admin order confirmation resend failed', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
@@ -209,5 +142,32 @@ class AdminOrderController extends Controller
             'ok' => true,
             'message' => 'Имейлът за потвърждение е добавен в опашката.',
         ]);
+    }
+
+    private function orderResponse(
+        Order $order,
+        bool $includePaymentAdmin = true
+    ) {
+        $relations = self::ORDER_RELATIONS;
+
+        if (!$includePaymentAdmin) {
+            $relations = array_values(array_filter(
+                $relations,
+                fn($relation) =>
+                $relation !== 'paymentRecordedByAdmin:id,name'
+            ));
+        }
+
+        return response()->json([
+            'ok' => true,
+            'order' => $order->load($relations),
+        ]);
+    }
+
+    private function businessError(DomainException $e)
+    {
+        return response()->json([
+            'message' => $e->getMessage(),
+        ], 422);
     }
 }

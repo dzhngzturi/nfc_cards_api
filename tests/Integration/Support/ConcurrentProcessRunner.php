@@ -16,6 +16,13 @@ final class ConcurrentProcessRunner
 
     public function start(array $command): Process
     {
+        $process = $this->create($command);
+        $this->startProcess($process);
+        return $process;
+    }
+
+    public function create(array $command): Process
+    {
         $process = new Process(
             $command,
             base_path()
@@ -23,11 +30,14 @@ final class ConcurrentProcessRunner
 
         $process->setTimeout(30);
 
+        return $process;
+    }
+
+    public function startProcess(Process $process): void
+    {
         $this->processes[] = $process;
 
         $process->start();
-
-        return $process;
     }
 
     public function waitUntil(

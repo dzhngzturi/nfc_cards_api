@@ -6,12 +6,10 @@ use App\Models\Card;
 use App\Models\Subscription;
 use App\Models\SubscriptionPayment;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Symfony\Component\Process\Process;
-use Tests\Integration\IntegrationTestCase;
+use Tests\Integration\ConcurrencyTestCase;
 
-class SubscriptionActivationConcurrencyTest extends IntegrationTestCase
+class SubscriptionActivationConcurrencyTest extends ConcurrencyTestCase
 {
     public function test_concurrent_activation_creates_only_one_included_year(): void
     {
@@ -27,18 +25,8 @@ class SubscriptionActivationConcurrencyTest extends IntegrationTestCase
             'status' => 'active',
         ]);
 
-        $command = [
-            PHP_BINARY,
-            base_path('tests/Integration/Support/SubscriptionWorker.php'),
-            'activate',
-            (string) $card->id,
-        ];
-
-        $first = new Process($command, base_path());
-        $second = new Process($command, base_path());
-
-        $first->setTimeout(30);
-        $second->setTimeout(30);
+        $first = $this->createWorker(['activate', (string) $card->id]);
+        $second = $this->createWorker(['activate', (string) $card->id]);
 
         try {
             $this->assertSame(
@@ -48,52 +36,9 @@ class SubscriptionActivationConcurrencyTest extends IntegrationTestCase
                     ->count()
             );
 
-            DB::beginTransaction();
-
-            try {
-                DB::table('profiles')
-                    ->where('id', $profile->id)
-                    ->lockForUpdate()
-                    ->first();
-
-                $first->start();
-                $second->start();
-
-                $this->waitUntilReady($first);
-                $this->waitUntilReady($second);
-
-                $this->assertTrue($first->isRunning());
-                $this->assertTrue($second->isRunning());
-            } finally {
-                DB::rollBack();
-            }
-
-            $first->wait();
-            $second->wait();
-
-            $this->assertTrue(
-                $first->isSuccessful(),
-                $first->getErrorOutput()
-            );
-
-            $this->assertTrue(
-                $second->isSuccessful(),
-                $second->getErrorOutput()
-            );
-
-            $firstResult = json_decode(
-                $first->getOutput(),
-                true,
-                512,
-                JSON_THROW_ON_ERROR
-            );
-
-            $secondResult = json_decode(
-                $second->getOutput(),
-                true,
-                512,
-                JSON_THROW_ON_ERROR
-            );
+            $this->runConcurrentWorkers($profile->id, $first, $second);
+            $firstResult = $this->workerResult($first);
+            $secondResult = $this->workerResult($second);
 
             $this->assertTrue($firstResult['success']);
             $this->assertTrue($secondResult['success']);
@@ -166,34 +111,4 @@ class SubscriptionActivationConcurrencyTest extends IntegrationTestCase
         }
     }
 
-    private function waitUntilReady(
-        Process $process,
-        float $timeout = 10.0
-    ): void {
-        $deadline = microtime(true) + $timeout;
-
-        while (microtime(true) < $deadline) {
-            $process->checkTimeout();
-
-            $output = $process->getErrorOutput();
-
-            if (preg_match('/^READY\r?$/m', $output) === 1) {
-                return;
-            }
-
-            if (! $process->isRunning()) {
-                $this->fail(
-                    'Worker stopped before sending READY: '
-                        . $process->getErrorOutput()
-                );
-            }
-
-            usleep(10000);
-        }
-
-        $this->fail(
-            'Worker did not send READY within the timeout: '
-                . $process->getErrorOutput()
-        );
-    }
 }
