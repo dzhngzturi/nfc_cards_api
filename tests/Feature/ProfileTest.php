@@ -104,6 +104,8 @@ class ProfileTest extends TestCase
             ->avatar_url;
 
         $this->assertNotNull($path);
+        $response->assertJsonPath('avatar_url', '/storage/' . $path);
+        $response->assertJsonPath('profile.avatar_url', $path);
         $this->assertTrue(Storage::disk('public')->exists($path));
     }
 
@@ -158,6 +160,8 @@ class ProfileTest extends TestCase
             ->cover_image_url;
 
         $this->assertNotNull($path);
+        $response->assertJsonPath('cover_image_url', '/storage/' . $path);
+        $response->assertJsonPath('profile.cover_image_url', $path);
         $this->assertTrue(Storage::disk('public')->exists($path));
     }
 

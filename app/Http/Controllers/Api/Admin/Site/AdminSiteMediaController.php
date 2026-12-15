@@ -7,6 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use App\Support\MediaPath;
 
 class AdminSiteMediaController extends Controller
 {
@@ -83,7 +84,7 @@ class AdminSiteMediaController extends Controller
         }
 
         return response()->json([
-            'url' => asset('storage/' . $path),
+            'url' => MediaPath::publicPath($path),
             'path' => $path,
             'type' => $type,
             'mime' => $mime,

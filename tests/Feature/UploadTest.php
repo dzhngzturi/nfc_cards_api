@@ -45,6 +45,8 @@ class UploadTest extends TestCase
 
         $path = $response->json('path');
 
+        $response->assertJsonPath('url', '/storage/' . $path);
+
         $this->assertStringStartsWith(
             'uploads/tmp/',
             $path

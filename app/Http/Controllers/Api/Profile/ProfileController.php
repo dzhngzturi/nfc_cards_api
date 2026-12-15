@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Profile;
 
 use App\Http\Controllers\Controller;
 use App\Models\Profile;
+use App\Support\MediaPath;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -136,7 +137,7 @@ class ProfileController extends Controller
 
         return response()->json([
             'ok' => true,
-            'avatar_url' => asset('storage/' . $path),
+            'avatar_url' => MediaPath::publicPath($path),
             'profile' => $profile,
         ]);
     }
@@ -219,7 +220,7 @@ class ProfileController extends Controller
 
         return response()->json([
             'ok' => true,
-            'cover_image_url' => asset('storage/' . $path),
+            'cover_image_url' => MediaPath::publicPath($path),
             'profile' => $profile,
         ]);
     }

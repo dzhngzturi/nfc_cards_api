@@ -61,6 +61,8 @@ class AdminSiteMediaTest extends TestCase
 
         $path = $response->json('path');
 
+        $response->assertJsonPath('url', '/storage/' . $path);
+
         $this->assertStringStartsWith(
             'site-media/images/',
             $path
@@ -153,6 +155,8 @@ class AdminSiteMediaTest extends TestCase
 
         $path = $response->json('path');
 
+        $response->assertJsonPath('url', '/storage/' . $path);
+
         $this->assertStringStartsWith(
             'site-media/videos/',
             $path
@@ -198,6 +202,8 @@ class AdminSiteMediaTest extends TestCase
 
         $path = $response->json('path');
 
+        $response->assertJsonPath('url', '/storage/' . $path);
+
         $this->assertStringStartsWith(
             'site-media/videos/',
             $path
@@ -231,6 +237,8 @@ class AdminSiteMediaTest extends TestCase
 
         $path = $response->json('path');
 
+        $response->assertJsonPath('url', '/storage/' . $path);
+
         $this->assertStringStartsWith('products/', $path);
 
         $this->assertTrue(
@@ -256,6 +264,8 @@ class AdminSiteMediaTest extends TestCase
             ->assertJsonPath('type', 'image');
 
         $path = $response->json('path');
+
+        $response->assertJsonPath('url', '/storage/' . $path);
 
         $this->assertStringStartsWith('categories/', $path);
 

@@ -2,6 +2,7 @@
 
 namespace App\Services\Orders;
 
+use App\Support\MediaPath;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -81,7 +82,7 @@ class OrderCustomizationService
             $createdPaths[] = $newPath;
 
             $data[$pathKey] = $newPath;
-            $data[$urlKey] = url('/storage/' . $newPath);
+            $data[$urlKey] = MediaPath::publicPath($newPath);
         }
 
         return json_encode(

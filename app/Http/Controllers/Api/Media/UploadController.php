@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Media;
 
 use App\Http\Controllers\Controller;
+use App\Support\MediaPath;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -52,7 +53,7 @@ class UploadController extends Controller
         }
 
         return response()->json([
-            'url' => url('/storage/' . $path),
+            'url' => MediaPath::publicPath($path),
             'path' => $path,
         ], 201);
     }
