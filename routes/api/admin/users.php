@@ -9,4 +9,6 @@ Route::post('/users', [AdminUserController::class, 'store'])->middleware('permis
 
 Route::put('/users/{user}', [AdminUserController::class, 'update'])->middleware('permission:users.manage');
 
+Route::patch('/users/{user}/status', [AdminUserController::class, 'status'])->middleware('permission:users.manage');
+
 Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->middleware('permission:users.manage');

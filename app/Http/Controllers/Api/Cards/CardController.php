@@ -46,13 +46,16 @@ class CardController extends Controller
         $card = Card::query()
             ->where('uid', $uid)
             ->where('status', 'active')
-            ->with(['profile', 'user.profile'])
+            ->whereHas('user', function ($query) {
+                $query->where('is_active', true);
+            })
+            ->with(['profile.user', 'user.profile'])
             ->firstOrFail();
 
         $profile = $card->profile
             ?? $card->user?->profile;
 
-        if (! $profile || ! $profile->is_public) {
+        if (! $profile || ! $profile->is_public || ! $profile->user?->is_active) {
             abort(404);
         }
 
