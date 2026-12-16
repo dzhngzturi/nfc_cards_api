@@ -38,6 +38,8 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
+        $profileIds = $user->profile()->pluck('id');
+
         $days = (int) $request->query('days', 30);
         $from = $this->resolveFrom($days);
 
@@ -60,6 +62,7 @@ class DashboardController extends Controller
         // Events agg (from $from)
         $eventsAgg = CardEvent::query()
             ->whereIn('card_id', $cardIds)
+            ->whereIn('profile_id', $profileIds)
             ->where('created_at', '>=', $from)
             ->selectRaw('card_id, event, COUNT(*) as c')
             ->groupBy('card_id', 'event')
@@ -69,6 +72,7 @@ class DashboardController extends Controller
         // Unique sessions agg (from $from) — ignore null/empty
         $uniqueSessionsAgg = CardEvent::query()
             ->whereIn('card_id', $cardIds)
+            ->whereIn('profile_id', $profileIds)
             ->where('created_at', '>=', $from)
             ->whereNotNull('session_id')
             ->where('session_id', '!=', '')
@@ -79,6 +83,7 @@ class DashboardController extends Controller
         // Leads agg (from $from)
         $leadsAgg = ContactLead::query()
             ->whereIn('card_id', $cardIds)
+            ->whereIn('profile_id', $profileIds)
             ->where('created_at', '>=', $from)
             ->selectRaw('card_id, COUNT(*) as c')
             ->groupBy('card_id')
@@ -125,6 +130,7 @@ class DashboardController extends Controller
     public function cardStats(Request $request, string $uid)
     {
         $user = $request->user();
+        $profileIds = $user->profile()->pluck('id');
 
         $days = (int) $request->query('days', 30);
         $from = $this->resolveFrom($days);
@@ -136,6 +142,7 @@ class DashboardController extends Controller
 
         $byEvent = CardEvent::query()
             ->where('card_id', $card->id)
+            ->whereIn('profile_id', $profileIds)
             ->where('created_at', '>=', $from)
             ->selectRaw('event, COUNT(*) as c')
             ->groupBy('event')
@@ -144,6 +151,7 @@ class DashboardController extends Controller
         // Unique sessions (ignore null/empty)
         $uniqueSessions = (int) CardEvent::query()
             ->where('card_id', $card->id)
+            ->whereIn('profile_id', $profileIds)
             ->where('created_at', '>=', $from)
             ->whereNotNull('session_id')
             ->where('session_id', '!=', '')
@@ -152,11 +160,13 @@ class DashboardController extends Controller
 
         $leads = (int) ContactLead::query()
             ->where('card_id', $card->id)
+            ->whereIn('profile_id', $profileIds)
             ->where('created_at', '>=', $from)
             ->count();
 
         $viewsByDay = CardEvent::query()
             ->where('card_id', $card->id)
+            ->whereIn('profile_id', $profileIds)
             ->where('created_at', '>=', $from)
             ->where('event', 'view')
             ->selectRaw('DATE(created_at) as d, COUNT(*) as c')

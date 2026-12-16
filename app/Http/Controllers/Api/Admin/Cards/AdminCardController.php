@@ -151,6 +151,10 @@ class AdminCardController extends Controller
                     || $lockedCard->isDirty('profile_id')
                 );
 
+            if ($lockedCard->isDirty(['user_id', 'profile_id'])) {
+                $lockedCard->last_scanned_at = null;
+            }
+
             $lockedCard->save();
 
             if ($shouldActivate) {

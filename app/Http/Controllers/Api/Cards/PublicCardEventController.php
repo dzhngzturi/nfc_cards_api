@@ -149,6 +149,7 @@ class PublicCardEventController extends Controller
         if ($dedupSeconds !== null && $sessionId) {
             $recent = CardEvent::query()
                 ->where('card_id', $card->id)
+                ->where('profile_id', $profile->id)
                 ->where('session_id', $sessionId)
                 ->where('event', $event)
                 ->where(
@@ -170,6 +171,7 @@ class PublicCardEventController extends Controller
 
         $row = CardEvent::create([
             'card_id' => $card->id,
+            'profile_id' => $profile->id,
             'event' => $event,
             'social_key' => $socialKey,
             'session_id' => $sessionId,
