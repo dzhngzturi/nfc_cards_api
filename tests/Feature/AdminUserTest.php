@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Card;
+use App\Models\ContactLead;
+use App\Models\Order;
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -189,5 +192,76 @@ class AdminUserTest extends TestCase
 
         $this->deleteJson("/api/admin/users/{$client->id}")->assertOk();
         $this->assertDatabaseMissing('users', ['id' => $client->id]);
+    }
+
+    public function test_admin_cannot_delete_client_with_orders(): void
+    {
+        $this->admin();
+        $client = User::factory()->create(['role' => 'user']);
+        $order = Order::create([
+            'user_id' => $client->id,
+            'status' => 'completed',
+            'payment_status' => 'paid',
+            'total_cents' => 5000,
+            'customer_name' => $client->name,
+            'customer_email' => $client->email,
+        ]);
+
+        $this->deleteJson("/api/admin/users/{$client->id}")->assertStatus(409);
+        $this->assertDatabaseHas('users', ['id' => $client->id]);
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'user_id' => $client->id]);
+    }
+
+    public function test_admin_cannot_delete_client_with_subscriptions(): void
+    {
+        $this->admin();
+        $client = User::factory()->create(['role' => 'user']);
+        $profile = $client->profile()->firstOrCreate([], [
+            'full_name' => $client->name,
+            'slug' => 'test-client-' . $client->id,
+        ]);
+        $subscription = Subscription::create([
+            'profile_id' => $profile->id,
+            'plan' => 'included_year',
+            'status' => 'active',
+            'starts_at' => now()->subYears(2),
+            'ends_at' => now()->subYear(),
+        ]);
+
+        $this->deleteJson("/api/admin/users/{$client->id}")->assertStatus(409);
+        $this->assertDatabaseHas('users', ['id' => $client->id]);
+        $this->assertDatabaseHas('subscriptions', ['id' => $subscription->id, 'profile_id' => $profile->id]);
+    }
+
+    public function test_admin_cannot_delete_client_with_contact_leads(): void
+    {
+        $this->admin();
+        $client = User::factory()->create(['role' => 'user']);
+        $profile = $client->profile()->firstOrCreate([], [
+            'full_name' => $client->name,
+            'slug' => 'test-client-' . $client->id,
+        ]);
+        $lead = ContactLead::create([
+            'profile_id' => $profile->id,
+            'name' => 'Test Contact',
+            'phone' => '0888123456',
+            'email' => 'contact@example.com',
+            'source' => 'public_card',
+        ]);
+
+        $this->deleteJson("/api/admin/users/{$client->id}")->assertStatus(409);
+        $this->assertDatabaseHas('users', ['id' => $client->id]);
+        $this->assertDatabaseHas('contact_leads', ['id' => $lead->id, 'profile_id' => $profile->id]);
+    }
+
+    public function test_deleting_client_revokes_access_tokens(): void
+    {
+        $this->admin();
+        $client = User::factory()->create(['role' => 'user']);
+        $token = $client->createToken('test-token')->accessToken;
+
+        $this->deleteJson("/api/admin/users/{$client->id}")->assertOk();
+        $this->assertDatabaseMissing('users', ['id' => $client->id]);
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $token->id]);
     }
 }
