@@ -53,7 +53,7 @@ class UploadTest extends TestCase
         );
 
         $this->assertStringEndsWith(
-            '.jpg',
+            '.webp',
             $path
         );
 

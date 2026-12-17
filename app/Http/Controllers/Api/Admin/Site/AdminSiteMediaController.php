@@ -8,9 +8,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use App\Support\MediaPath;
+use App\Services\Media\ImageOptimizationService;
 
 class AdminSiteMediaController extends Controller
 {
+    public function __construct(
+        private ImageOptimizationService $images
+    ) {}
+
+
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -69,13 +75,23 @@ class AdminSiteMediaController extends Controller
                 : 'site-media/videos',
         };
 
-        $filename = Str::uuid() . '.' . $extension;
+        if ($type === 'image') {
+            $path = $this->images->store(
+                $file,
+                $folder,
+                $purpose
+            );
 
-        $path = $file->storeAs(
-            $folder,
-            $filename,
-            'public'
-        );
+            $mime = 'image/webp';
+        } else {
+            $filename = Str::uuid() . '.' . $extension;
+
+            $path = $file->storeAs(
+                $folder,
+                $filename,
+                'public'
+            );
+        }
 
         if ($path === false) {
             return response()->json([

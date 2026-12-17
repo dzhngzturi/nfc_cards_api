@@ -57,7 +57,7 @@ class AdminSiteMediaTest extends TestCase
                 'mime',
             ])
             ->assertJsonPath('type', 'image')
-            ->assertJsonPath('mime', 'image/jpeg');
+            ->assertJsonPath('mime', 'image/webp');
 
         $path = $response->json('path');
 
@@ -68,10 +68,13 @@ class AdminSiteMediaTest extends TestCase
             $path
         );
 
-        $this->assertStringEndsWith('.jpg', $path);
+        $this->assertStringEndsWith('.webp', $path);
 
-        $this->assertTrue(
-            Storage::disk('public')->exists($path)
+        $this->assertSame(
+            IMAGETYPE_WEBP,
+            getimagesize(
+                Storage::disk('public')->path($path)
+            )[2]
         );
     }
 
@@ -233,7 +236,7 @@ class AdminSiteMediaTest extends TestCase
         $response
             ->assertCreated()
             ->assertJsonPath('type', 'image')
-            ->assertJsonPath('mime', 'image/jpeg');
+            ->assertJsonPath('mime', 'image/webp');
 
         $path = $response->json('path');
 

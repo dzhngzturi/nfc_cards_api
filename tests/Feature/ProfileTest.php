@@ -90,7 +90,8 @@ class ProfileTest extends TestCase
         $user = $this->login();
 
         $response = $this->post('/api/profile/avatar', [
-            'avatar' => UploadedFile::fake()->image('avatar.jpg'),
+            'avatar' => UploadedFile::fake()
+                ->image('avatar.jpg', 1200, 800),
             'position' => 35,
         ], ['Accept' => 'application/json']);
 
@@ -104,9 +105,23 @@ class ProfileTest extends TestCase
             ->avatar_url;
 
         $this->assertNotNull($path);
+
         $response->assertJsonPath('avatar_url', '/storage/' . $path);
         $response->assertJsonPath('profile.avatar_url', $path);
+
         $this->assertTrue(Storage::disk('public')->exists($path));
+
+        $this->assertStringStartsWith('avatars/', $path);
+        $this->assertStringEndsWith('.webp', $path);
+
+        $info = getimagesize(
+            Storage::disk('public')->path($path)
+        );
+
+        $this->assertNotFalse($info);
+        $this->assertSame('image/webp', $info['mime']);
+        $this->assertSame(512, $info[0]);
+        $this->assertSame(341, $info[1]);
     }
 
     public function test_user_can_delete_avatar(): void
@@ -146,7 +161,8 @@ class ProfileTest extends TestCase
         $user = $this->login();
 
         $response = $this->post('/api/profile/cover', [
-            'cover' => UploadedFile::fake()->image('cover.jpg'),
+            'cover' => UploadedFile::fake()
+                ->image('cover.png', 2400, 1200),
             'position' => 65,
         ], ['Accept' => 'application/json']);
 
@@ -160,9 +176,84 @@ class ProfileTest extends TestCase
             ->cover_image_url;
 
         $this->assertNotNull($path);
-        $response->assertJsonPath('cover_image_url', '/storage/' . $path);
-        $response->assertJsonPath('profile.cover_image_url', $path);
+
+        $response->assertJsonPath(
+            'cover_image_url',
+            '/storage/' . $path
+        );
+
+        $response->assertJsonPath(
+            'profile.cover_image_url',
+            $path
+        );
+
         $this->assertTrue(Storage::disk('public')->exists($path));
+
+        $this->assertStringStartsWith('covers/', $path);
+        $this->assertStringEndsWith('.webp', $path);
+
+        $info = getimagesize(
+            Storage::disk('public')->path($path)
+        );
+
+        $this->assertNotFalse($info);
+        $this->assertSame('image/webp', $info['mime']);
+        $this->assertSame(1920, $info[0]);
+        $this->assertSame(960, $info[1]);
+    }
+
+    public function test_uploading_new_avatar_removes_old_image(): void
+    {
+        Storage::fake('public');
+        $this->login();
+
+        $first = $this->post('/api/profile/avatar', [
+            'avatar' => UploadedFile::fake()->image('first.jpg'),
+        ], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $oldPath = $first->json('profile.avatar_url');
+
+        $this->assertTrue(Storage::disk('public')->exists($oldPath));
+        $second = $this->post('/api/profile/avatar', [
+            'avatar' => UploadedFile::fake()->image('second.png'),
+        ], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $newPath = $second->json('profile.avatar_url');
+
+        $this->assertNotSame($oldPath, $newPath);
+        $this->assertStringEndsWith('.webp', $newPath);
+
+        $this->assertFalse(Storage::disk('public')->exists($oldPath));
+        $this->assertTrue(Storage::disk('public')->exists($newPath));
+    }
+
+    public function test_uploading_new_cover_removes_old_image(): void
+    {
+        Storage::fake('public');
+        $this->login();
+
+        $first = $this->post('/api/profile/cover', [
+            'cover' => UploadedFile::fake()->image('first.jpg'),
+        ], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $oldPath = $first->json('profile.cover_image_url');
+
+        $this->assertTrue(Storage::disk('public')->exists($oldPath));
+        $second = $this->post('/api/profile/cover', [
+            'cover' => UploadedFile::fake()->image('second.png'),
+        ], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $newPath = $second->json('profile.cover_image_url');
+
+        $this->assertNotSame($oldPath, $newPath);
+        $this->assertStringEndsWith('.webp', $newPath);
+
+        $this->assertFalse(Storage::disk('public')->exists($oldPath));
+        $this->assertTrue(Storage::disk('public')->exists($newPath));
     }
 
     public function test_user_can_delete_cover(): void

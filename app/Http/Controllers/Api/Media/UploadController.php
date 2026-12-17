@@ -3,13 +3,16 @@
 namespace App\Http\Controllers\Api\Media;
 
 use App\Http\Controllers\Controller;
+use App\Services\Media\ImageOptimizationService;
 use App\Support\MediaPath;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class UploadController extends Controller
 {
+    public function __construct(
+        private ImageOptimizationService $images
+    ) {}
+
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -21,36 +24,11 @@ class UploadController extends Controller
             ],
         ]);
 
-        $file = $data['file'];
-
-        $mime = $file->getMimeType();
-
-        $extensions = [
-            'image/png' => 'png',
-            'image/jpeg' => 'jpg',
-            'image/webp' => 'webp',
-        ];
-
-        if (!isset($extensions[$mime])) {
-            return response()->json([
-                'message' => 'Unsupported image type.',
-            ], 422);
-        }
-
-        $name = Str::uuid()->toString()
-            . '.' . $extensions[$mime];
-
-        $path = $file->storeAs(
+        $path = $this->images->store(
+            $data['file'],
             'uploads/tmp',
-            $name,
-            'public'
+            'temporary'
         );
-
-        if ($path === false) {
-            return response()->json([
-                'message' => 'Upload failed.',
-            ], 500);
-        }
 
         return response()->json([
             'url' => MediaPath::publicPath($path),

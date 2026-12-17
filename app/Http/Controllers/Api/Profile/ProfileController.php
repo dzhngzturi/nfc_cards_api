@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Profile;
 
 use App\Http\Controllers\Controller;
 use App\Models\Profile;
+use App\Services\Media\ImageOptimizationService;
 use App\Support\MediaPath;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -11,6 +12,10 @@ use Illuminate\Support\Str;
 
 class ProfileController extends Controller
 {
+    public function __construct(
+        private ImageOptimizationService $imageOptimization
+    ) {}
+
     private function ensureProfile($user): Profile
     {
         $name = $user->name ?? 'New User';
@@ -105,13 +110,12 @@ class ProfileController extends Controller
             'position' => 'nullable|numeric|min:0|max:100',
         ]);
 
-        $path = $request->file('avatar')->store('avatars', 'public');
-
-        if (!$path) {
-            return response()->json([
-                'message' => 'Avatar upload failed.',
-            ], 500);
-        }
+        $path = $this->imageOptimization->store(
+            file: $request->file('avatar'),
+            folder: 'avatars',
+            preset: 'avatar',
+            field: 'avatar'
+        );
 
         $oldPath = $profile->avatar_url;
 
@@ -188,13 +192,12 @@ class ProfileController extends Controller
             'position' => 'nullable|numeric|min:0|max:100',
         ]);
 
-        $path = $request->file('cover')->store('covers', 'public');
-
-        if (!$path) {
-            return response()->json([
-                'message' => 'Cover upload failed.',
-            ], 500);
-        }
+        $path = $this->imageOptimization->store(
+            file: $request->file('cover'),
+            folder: 'covers',
+            preset: 'cover',
+            field: 'cover'
+        );
 
         $oldPath = $profile->cover_image_url;
 
