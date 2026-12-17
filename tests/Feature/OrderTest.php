@@ -401,6 +401,30 @@ class OrderTest extends TestCase
         $this->assertDatabaseCount('orders', 0);
     }
 
+
+    public function test_product_with_only_inactive_variants_cannot_be_ordered(): void
+    {
+        $variant = $this->createVariant(true, false);
+
+        $data = $this->orderData($variant->id);
+
+        $data['items'][0] = [
+            'product_id' => $variant->product_id,
+            'quantity' => 2,
+        ];
+
+
+        $this->postJson('/api/orders', $data)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'items.0.product_id' => 'This product has no available variants.',
+            ]);
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('order_items', 0);
+    }
+
+
     public function test_variant_must_belong_to_selected_product(): void
     {
         $variant = $this->createVariant();

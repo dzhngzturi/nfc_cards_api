@@ -36,6 +36,7 @@ class OrderPricingService
             ->whereIn('id', $productIds)
             ->where('is_active', true)
             ->withExists([
+                'variants as has_variants',
                 'variants as has_active_variants' => function ($query) {
                     $query->where('is_active', true);
                 },
@@ -96,6 +97,15 @@ class OrderPricingService
                     ]);
                 }
 
+
+                if ($product->has_variants && ! $product->has_active_variants) {
+                    throw ValidationException::withMessages([
+                        "items.{$index}.product_id" => [
+                            'This product has no available variants.',
+                        ],
+                    ]);
+                }
+
                 if ($product->has_active_variants) {
                     throw ValidationException::withMessages([
                         "items.{$index}.product_variant_id" => [
@@ -103,6 +113,7 @@ class OrderPricingService
                         ],
                     ]);
                 }
+
 
                 $unitPrice = (int) $product->price_cents;
             }
