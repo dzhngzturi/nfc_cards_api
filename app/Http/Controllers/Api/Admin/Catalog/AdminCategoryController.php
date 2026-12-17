@@ -63,14 +63,28 @@ class AdminCategoryController extends Controller
         return response()->json($category->fresh());
     }
 
+
     public function destroy(Category $category): JsonResponse
     {
-        $category->delete();
+        return DB::transaction(function () use ($category) {
+            $category = Category::query()
+                ->lockForUpdate()
+                ->findOrFail($category->id);
 
-        return response()->json([
-            'message' => 'Category deleted successfully.',
-        ]);
+            if ($category->products()->exists()) {
+                return response()->json([
+                    'message' => 'Category contains products and cannot be deleted. Move the products to another category first.',
+                ], 409);
+            }
+
+            $category->delete();
+
+            return response()->json([
+                'message' => 'Category deleted successfully.',
+            ]);
+        });
     }
+
 
     public function reorder(ReorderCategoriesRequest $request): JsonResponse
     {

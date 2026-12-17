@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
+use App\Models\Product;
+use Illuminate\Database\QueryException;
 
 class CategoryTest extends TestCase
 {
@@ -139,5 +141,130 @@ class CategoryTest extends TestCase
             'id' => $first->id,
             'sort_order' => 1,
         ]);
+    }
+
+    public function test_admin_cannot_delete_category_with_active_products(): void
+    {
+        Sanctum::actingAs(User::factory()->create([
+            'role' => 'super_admin',
+        ]));
+
+        $category = Category::create([
+            'name' => 'NFC Cards',
+            'slug' => 'nfc-cards',
+        ]);
+
+        $product = Product::create([
+            'name' => 'NFC Card',
+            'slug' => 'nfc-card',
+            'price_cents' => 2900,
+            'category_id' => $category->id,
+            'is_active' => true,
+        ]);
+
+        $this->deleteJson("/api/admin/categories/{$category->id}")
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('categories', [
+            'id' => $category->id,
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'category_id' => $category->id,
+        ]);
+    }
+
+    public function test_admin_cannot_delete_category_with_inactive_products(): void
+    {
+        Sanctum::actingAs(User::factory()->create([
+            'role' => 'super_admin',
+        ]));
+
+        $category = Category::create([
+            'name' => 'NFC Cards',
+            'slug' => 'nfc-cards',
+        ]);
+
+        $product = Product::create([
+            'name' => 'Inactive NFC Card',
+            'slug' => 'inactive-nfc-card',
+            'price_cents' => 2900,
+            'category_id' => $category->id,
+            'is_active' => false,
+        ]);
+
+        $this->deleteJson("/api/admin/categories/{$category->id}")
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('categories', [
+            'id' => $category->id,
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'category_id' => $category->id,
+        ]);
+    }
+
+    public function test_admin_can_delete_category_after_products_are_moved(): void
+    {
+        Sanctum::actingAs(User::factory()->create([
+            'role' => 'super_admin',
+        ]));
+
+        $oldCategory = Category::create([
+            'name' => 'Old Category',
+            'slug' => 'old-category',
+        ]);
+
+        $newCategory = Category::create([
+            'name' => 'New Category',
+            'slug' => 'new-category',
+        ]);
+
+        $product = Product::create([
+            'name' => 'NFC Card',
+            'slug' => 'nfc-card',
+            'price_cents' => 2900,
+            'category_id' => $oldCategory->id,
+            'is_active' => true,
+        ]);
+
+        $product->update([
+            'category_id' => $newCategory->id,
+        ]);
+
+        $this->deleteJson("/api/admin/categories/{$oldCategory->id}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('categories', [
+            'id' => $oldCategory->id,
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'category_id' => $newCategory->id,
+        ]);
+    }
+
+    public function test_database_prevents_deleting_category_with_products(): void
+    {
+        $category = Category::create([
+            'name' => 'Protected Category',
+            'slug' => 'protected-category',
+        ]);
+
+        Product::create([
+            'name' => 'NFC Card',
+            'slug' => 'nfc-card',
+            'price_cents' => 2900,
+            'category_id' => $category->id,
+            'is_active' => true,
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        $category->delete();
     }
 }
