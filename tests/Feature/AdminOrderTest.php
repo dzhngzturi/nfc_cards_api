@@ -18,7 +18,7 @@ class AdminOrderTest extends TestCase
     {
         return Order::create(array_merge([
             'status' => 'pending',
-            'payment_status' => 'unpaid',
+            'payment_provider' => 'cash_on_delivery',
             'currency' => 'EUR',
             'subtotal_cents' => 2500,
             'shipping_cents' => 0,
@@ -141,21 +141,28 @@ class AdminOrderTest extends TestCase
             'email_confirm_token' => null,
         ]);
 
-        foreach (
-            [
-                'confirmed',
-                'processing',
-                'shipped',
-                'completed',
-            ] as $status
-        ) {
+        foreach (['confirmed', 'processing', 'shipped'] as $status) {
             $this->patchJson(
                 "/api/admin/orders/{$order->id}/status",
                 ['status' => $status]
             )->assertOk();
 
             $this->assertSame($status, $order->fresh()->status);
+            $this->assertSame('unpaid', $order->fresh()->payment_status);
         }
+
+        $this->postJson(
+            "/api/admin/orders/{$order->id}/mark-paid"
+        )->assertOk();
+
+        $this->assertSame('paid', $order->fresh()->payment_status);
+
+        $this->patchJson(
+            "/api/admin/orders/{$order->id}/status",
+            ['status' => 'completed']
+        )->assertOk();
+
+        $this->assertSame('completed', $order->fresh()->status);
     }
 
     public function test_completed_order_cannot_be_changed(): void
@@ -289,7 +296,10 @@ class AdminOrderTest extends TestCase
         $this->actingAsAdmin();
         /** @var \App\Models\User $admin */
         $admin = \Illuminate\Support\Facades\Auth::user();
-        $order = $this->createOrder(['status' => 'processing']);
+        $order = $this->createOrder([
+            'status' => 'processing',
+            'payment_provider' => 'bank_transfer',
+        ]);
 
         $this->postJson("/api/admin/orders/{$order->id}/mark-paid")
             ->assertOk()
@@ -309,7 +319,9 @@ class AdminOrderTest extends TestCase
     public function test_paid_order_cannot_be_marked_as_paid_twice(): void
     {
         $this->actingAsAdmin();
-        $order = $this->createOrder();
+        $order = $this->createOrder([
+            'status' => 'shipped',
+        ]);
         $url = "/api/admin/orders/{$order->id}/mark-paid";
 
         $this->postJson($url)->assertOk();
@@ -349,5 +361,164 @@ class AdminOrderTest extends TestCase
             ->assertOk()
             ->assertJsonPath('order.payment_recorded_by_admin.id', $admin->id)
             ->assertJsonPath('order.payment_recorded_by_admin.name', $admin->name);
+    }
+
+    public function test_unpaid_order_cannot_be_completed(): void
+    {
+        $this->actingAsAdmin();
+
+        $order = $this->createOrder([
+            'status' => 'shipped',
+            'payment_status' => 'unpaid',
+        ]);
+
+        $this->patchJson(
+            "/api/admin/orders/{$order->id}/status",
+            ['status' => 'completed']
+        )->assertUnprocessable()
+            ->assertJsonPath(
+                'message',
+                'Неплатена поръчка не може да бъде завършена.'
+            );
+
+        $order->refresh();
+
+        $this->assertSame('shipped', $order->status);
+        $this->assertSame('unpaid', $order->payment_status);
+    }
+
+    public function test_shipped_unpaid_order_can_be_cancelled(): void
+    {
+        $this->actingAsAdmin();
+
+        $order = $this->createOrder([
+            'status' => 'shipped',
+            'payment_status' => 'unpaid',
+        ]);
+
+        $this->patchJson(
+            "/api/admin/orders/{$order->id}/status",
+            ['status' => 'cancelled']
+        )->assertOk();
+
+        $order->refresh();
+
+        $this->assertSame('cancelled', $order->status);
+        $this->assertSame('unpaid', $order->payment_status);
+    }
+
+    public function test_paid_order_cannot_be_cancelled(): void
+    {
+        $this->actingAsAdmin();
+
+        foreach (['pending', 'confirmed', 'processing', 'shipped'] as $status) {
+            $order = $this->createOrder([
+                'status' => $status,
+                'payment_status' => 'paid',
+                'paid_at' => now(),
+            ]);
+
+            $this->patchJson(
+                "/api/admin/orders/{$order->id}/status",
+                ['status' => 'cancelled']
+            )->assertUnprocessable()
+                ->assertJsonPath(
+                    'message',
+                    'Платена поръчка не може да бъде отказана.'
+                );
+
+            $order->refresh();
+
+            $this->assertSame($status, $order->status);
+            $this->assertSame('paid', $order->payment_status);
+            $this->assertNotNull($order->paid_at);
+        }
+    }
+
+    public function test_cash_on_delivery_cannot_be_paid_before_shipping(): void
+    {
+        $this->actingAsAdmin();
+
+        foreach (['pending', 'confirmed', 'processing'] as $status) {
+            $order = $this->createOrder([
+                'status' => $status,
+                'payment_provider' => 'cash_on_delivery',
+            ]);
+
+            $this->postJson(
+                "/api/admin/orders/{$order->id}/mark-paid"
+            )->assertUnprocessable();
+
+            $order->refresh();
+
+            $this->assertSame($status, $order->status);
+            $this->assertSame('unpaid', $order->payment_status);
+            $this->assertNull($order->paid_at);
+            $this->assertNull($order->payment_recorded_by_admin_id);
+        }
+    }
+
+    public function test_cash_on_delivery_can_be_paid_after_shipping(): void
+    {
+        $this->actingAsAdmin();
+
+        $order = $this->createOrder([
+            'status' => 'shipped',
+            'payment_provider' => 'cash_on_delivery',
+        ]);
+
+        $this->postJson(
+            "/api/admin/orders/{$order->id}/mark-paid"
+        )->assertOk();
+
+        $order->refresh();
+
+        $this->assertSame('shipped', $order->status);
+        $this->assertSame('paid', $order->payment_status);
+        $this->assertNotNull($order->paid_at);
+    }
+
+    public function test_unpaid_bank_transfer_order_cannot_be_shipped(): void
+    {
+        $this->actingAsAdmin();
+
+        $order = $this->createOrder([
+            'status' => 'processing',
+            'payment_provider' => 'bank_transfer',
+        ]);
+
+        $this->patchJson(
+            "/api/admin/orders/{$order->id}/status",
+            ['status' => 'shipped']
+        )->assertUnprocessable();
+
+        $order->refresh();
+
+        $this->assertSame('processing', $order->status);
+        $this->assertSame('unpaid', $order->payment_status);
+    }
+
+    public function test_paid_bank_transfer_order_can_be_shipped(): void
+    {
+        $this->actingAsAdmin();
+
+        $order = $this->createOrder([
+            'status' => 'processing',
+            'payment_provider' => 'bank_transfer',
+        ]);
+
+        $this->postJson(
+            "/api/admin/orders/{$order->id}/mark-paid"
+        )->assertOk();
+
+        $this->patchJson(
+            "/api/admin/orders/{$order->id}/status",
+            ['status' => 'shipped']
+        )->assertOk();
+
+        $order->refresh();
+
+        $this->assertSame('shipped', $order->status);
+        $this->assertSame('paid', $order->payment_status);
     }
 }

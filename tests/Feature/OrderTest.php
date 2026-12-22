@@ -482,4 +482,53 @@ class OrderTest extends TestCase
 
         $this->assertDatabaseCount('orders', 0);
     }
+
+    public function test_cancelled_order_email_cannot_be_confirmed(): void
+    {
+        $this->assertFinalizedOrderCannotBeConfirmed('cancelled');
+    }
+
+    public function test_completed_order_email_cannot_be_confirmed(): void
+    {
+        $this->assertFinalizedOrderCannotBeConfirmed('completed');
+    }
+
+    private function assertFinalizedOrderCannotBeConfirmed(string $status): void
+    {
+        Mail::fake();
+
+        $variant = $this->createVariant();
+
+        $created = $this->postJson(
+            '/api/orders',
+            $this->orderData($variant->id)
+        )->assertCreated();
+
+        $order = Order::findOrFail(
+            $created->json('order.id')
+        );
+
+        $token = $order->email_confirm_token;
+
+        $this->assertNotEmpty($token);
+
+        $order->update([
+            'status' => $status,
+            'payment_status' => $status === 'completed'
+                ? 'paid'
+                : 'unpaid',
+            'paid_at' => $status === 'completed' ? now() : null,
+        ]);
+
+        $this->getJson('/api/orders/confirm?' . http_build_query([
+            'order_id' => $order->id,
+            'token' => $token,
+        ]))->assertUnprocessable();
+
+        $order->refresh();
+
+        $this->assertSame($status, $order->status);
+        $this->assertNull($order->email_confirmed_at);
+        $this->assertSame($token, $order->email_confirm_token);
+    }
 }

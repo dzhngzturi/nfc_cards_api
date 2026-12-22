@@ -8,7 +8,7 @@ final class OrderStatus
         'pending' => ['confirmed', 'cancelled'],
         'confirmed' => ['processing', 'cancelled'],
         'processing' => ['shipped', 'cancelled'],
-        'shipped' => ['completed'],
+        'shipped' => ['completed', 'cancelled'],
         'completed' => [],
         'cancelled' => [],
     ];

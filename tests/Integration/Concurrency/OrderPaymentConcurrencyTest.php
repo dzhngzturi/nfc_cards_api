@@ -15,6 +15,11 @@ final class OrderPaymentConcurrencyTest extends OrderConcurrencyTestCase
 
         $order = $this->createTestOrder();
 
+        $order->update([
+            'status' => 'shipped',
+            'payment_provider' => 'cash_on_delivery',
+        ]);
+
         $this->assertSame('unpaid', $order->payment_status);
         $this->assertNull($order->paid_at);
         $this->assertNull($order->payment_recorded_by_admin_id);
@@ -85,7 +90,7 @@ final class OrderPaymentConcurrencyTest extends OrderConcurrencyTestCase
             (int) $accepted[0]['order_id']
         );
 
-        $this->assertSame('pending', $order->status);
+        $this->assertSame('shipped', $order->status);
         $this->assertSame(5000, (int) $order->total_cents);
         $this->assertSame(1, $order->items()->count());
     }

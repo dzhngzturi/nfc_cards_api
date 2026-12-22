@@ -48,6 +48,7 @@ class OrderConfirmationService
                 ->findOrFail($orderId);
 
             if (
+                in_array($order->status, ['completed', 'cancelled'], true) ||
                 $order->email_confirmed_at !== null ||
                 !$order->email_confirm_token ||
                 !hash_equals($order->email_confirm_token, $token)
