@@ -49,7 +49,7 @@ class ProfileController extends Controller
         $profile = $this->ensureProfile($user);
 
         $data = $request->validate([
-            'full_name'        => 'nullable|string|max:255',
+            'full_name'        => 'sometimes|required|string|max:255',
             'job_title'        => 'nullable|string|max:255',
             'company'          => 'nullable|string|max:255',
 
@@ -66,12 +66,12 @@ class ProfileController extends Controller
             'cover_position'   => 'nullable|numeric|min:0|max:100',
 
             // ✅ MODE: direct е махнат → exchange
-            'mode'             => 'nullable|in:standard,exchange,connect,jumplink',
+            'mode'             => 'sometimes|required|in:standard,exchange,connect,jumplink',
 
             // jumplink
             'jumplink_url' => 'nullable|url:http,https|max:255',
 
-            'is_public'        => 'nullable|boolean',
+            'is_public'        => 'sometimes|required|boolean',
         ]);
 
         // clamp + cast
