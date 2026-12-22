@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\Catalog;
 
+use App\Support\OrderMoneyLimits;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -29,7 +30,12 @@ class StoreProductRequest extends FormRequest
                 'unique:products,slug',
             ],
             'description' => ['nullable', 'string'],
-            'price_cents' => ['required', 'integer', 'min:0'],
+            'price_cents' => [
+                'required',
+                'integer',
+                'min:0',
+                'max:' . OrderMoneyLimits::MAX_CENTS,
+            ],
             'type' => ['required', 'string', 'max:100'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],

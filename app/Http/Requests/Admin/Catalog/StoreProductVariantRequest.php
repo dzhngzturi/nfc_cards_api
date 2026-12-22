@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\Catalog;
 
+use App\Support\OrderMoneyLimits;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -28,7 +29,7 @@ class StoreProductVariantRequest extends FormRequest
                 'required',
                 'integer',
                 'min:0',
-                'max:4294967295',
+                'max:' . OrderMoneyLimits::MAX_CENTS,
             ],
             'sort_order' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],

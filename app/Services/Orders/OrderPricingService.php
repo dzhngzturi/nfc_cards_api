@@ -4,6 +4,7 @@ namespace App\Services\Orders;
 
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Support\OrderMoneyLimits;
 use Illuminate\Validation\ValidationException;
 
 class OrderPricingService
@@ -118,7 +119,7 @@ class OrderPricingService
                 $unitPrice = (int) $product->price_cents;
             }
 
-            if ($unitPrice < 0) {
+            if ($unitPrice < 0 || $unitPrice > OrderMoneyLimits::MAX_CENTS) {
                 throw ValidationException::withMessages([
                     "items.{$index}" => [
                         'Invalid product price.',
@@ -127,7 +128,34 @@ class OrderPricingService
             }
 
             $quantity = (int) $item['quantity'];
+
+            if ($quantity < 1) {
+                throw ValidationException::withMessages([
+                    "items.{$index}.quantity" => [
+                        'Invalid product quantity.',
+                    ],
+                ]);
+            }
+
+            // Check before multiplying to keep the result within the DB column range.
+            if ($unitPrice > intdiv(OrderMoneyLimits::MAX_CENTS, $quantity)) {
+                throw ValidationException::withMessages([
+                    "items.{$index}.quantity" => [
+                        'Стойността на този артикул надвишава допустимия лимит.',
+                    ],
+                ]);
+            }
+
             $lineTotal = $unitPrice * $quantity;
+
+            // Check the combined order total before adding another line.
+            if ($lineTotal > OrderMoneyLimits::MAX_CENTS - $subtotalCents) {
+                throw ValidationException::withMessages([
+                    'items' => [
+                        'Общата стойност на поръчката надвишава допустимия лимит.',
+                    ],
+                ]);
+            }
 
             $subtotalCents += $lineTotal;
 

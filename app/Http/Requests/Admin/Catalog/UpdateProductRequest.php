@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\Catalog;
 
+use App\Support\OrderMoneyLimits;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -45,6 +46,7 @@ class UpdateProductRequest extends FormRequest
                 'sometimes',
                 'integer',
                 'min:0',
+                'max:' . OrderMoneyLimits::MAX_CENTS,
             ],
             'type' => [
                 'sometimes',
