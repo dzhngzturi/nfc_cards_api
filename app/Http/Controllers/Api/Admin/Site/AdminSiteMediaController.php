@@ -20,11 +20,6 @@ class AdminSiteMediaController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'purpose' => [
-                'sometimes',
-                'string',
-                'in:site,category,product',
-            ],
             'file' => [
                 'required',
                 'file',
@@ -35,7 +30,8 @@ class AdminSiteMediaController extends Controller
 
         $file = $data['file'];
         $mime = $file->getMimeType();
-        $purpose = $data['purpose'] ?? 'site';
+        // The route middleware validates the purpose and its required permission.
+        $purpose = $request->input('purpose', 'site');
 
         $types = [
             'image/jpeg' => ['image', 'jpg'],

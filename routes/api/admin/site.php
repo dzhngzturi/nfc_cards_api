@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Admin\Site\AdminSiteSectionController;
 use App\Http\Controllers\Api\Admin\Site\AdminSiteMediaController;
+use App\Http\Middleware\MediaUploadPermissionMiddleware;
 
 Route::get('/site/sections', [AdminSiteSectionController::class, 'index'])->middleware('permission:site.manage');
 
@@ -37,4 +38,4 @@ Route::delete('/site/sections/{siteSection}', [AdminSiteSectionController::class
     */
 
 Route::post('/site/media', [AdminSiteMediaController::class, 'store'])
-  ->middleware('throttle:10,1')->middleware('permission:site.manage');
+  ->middleware(['throttle:10,1', MediaUploadPermissionMiddleware::class]);

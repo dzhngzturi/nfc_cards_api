@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\MediaUploadPermissionMiddleware;
 use App\Models\User;
 use App\Support\AdminPermissions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,6 +51,12 @@ class AdminRoutePermissionsTest extends TestCase
         foreach (app('router')->getRoutes() as $route) {
             if (!str_starts_with($route->uri(), 'api/admin/')) continue;
             $guards = $route->gatherMiddleware();
+            if ($route->uri() === 'api/admin/site/media' && $route->methods() === ['POST']) {
+                // Shared media endpoint authorizes the exact upload purpose.
+                $this->assertContains(MediaUploadPermissionMiddleware::class, $guards);
+                continue;
+            }
+
             $this->assertTrue(in_array('super_admin', $guards, true) || count(array_filter($guards, fn($guard) => is_string($guard) && str_starts_with($guard, 'permission:'))) > 0, $route->uri());
         }
     }
