@@ -8,6 +8,7 @@ use App\Models\CardEvent;
 use App\Models\ContactLead;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class DashboardController extends Controller
 {
@@ -28,6 +29,17 @@ class DashboardController extends Controller
         // "Last N days" as calendar days, incl. today:
         // 7 => today + prev 6 days
         return Carbon::now()->subDays($days - 1)->startOfDay();
+    }
+
+    /**
+     * All recorded social platform clicks, including newly supported platforms.
+     * Only the already scoped event counts are used.
+     */
+    private function countSocialClicks(Collection $byEvent): int
+    {
+        return (int) $byEvent
+            ->filter(fn($count, $event) => str_starts_with((string) $event, 'click_social_'))
+            ->sum();
     }
 
     /**
@@ -93,12 +105,7 @@ class DashboardController extends Controller
             $events  = $eventsAgg->get($card->id, collect());
             $byEvent = $events->pluck('c', 'event');
 
-            $socialClicks =
-                (int) ($byEvent['click_social_linkedin'] ?? 0) +
-                (int) ($byEvent['click_social_instagram'] ?? 0) +
-                (int) ($byEvent['click_social_facebook'] ?? 0) +
-                (int) ($byEvent['click_social_tiktok'] ?? 0) +
-                (int) ($byEvent['click_social_twitter'] ?? 0);
+            $socialClicks = $this->countSocialClicks($byEvent);
 
             return [
                 'uid' => $card->uid,
@@ -174,12 +181,7 @@ class DashboardController extends Controller
             ->orderBy('d')
             ->get();
 
-        $socialClicks =
-            (int) ($byEvent['click_social_linkedin'] ?? 0) +
-            (int) ($byEvent['click_social_instagram'] ?? 0) +
-            (int) ($byEvent['click_social_facebook'] ?? 0) +
-            (int) ($byEvent['click_social_tiktok'] ?? 0) +
-            (int) ($byEvent['click_social_twitter'] ?? 0);
+        $socialClicks = $this->countSocialClicks($byEvent);
 
         return response()->json([
             'ok' => true,

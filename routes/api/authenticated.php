@@ -60,7 +60,8 @@ Route::get('/dashboard/overview', [DashboardController::class, 'overview']);
 
 Route::get('/dashboard/subscription', [SubscriptionController::class, 'show']);
 
-Route::get('/dashboard/cards', [DashboardController::class, 'cards']);
+// Compatibility endpoint: use the same scoped dashboard overview.
+Route::get('/dashboard/cards', [DashboardController::class, 'overview']);
 
 Route::get('/dashboard/cards/{uid}/stats', [
   DashboardController::class,
