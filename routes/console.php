@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Foundation\Inspiring;
@@ -16,4 +15,8 @@ Schedule::command('subscriptions:generate-notifications')
 
 Schedule::command('subscriptions:send-notifications')
     ->everyMinute()
+    ->withoutOverlapping();
+
+Schedule::command('media:cleanup-temporary-uploads')
+    ->hourly()
     ->withoutOverlapping();

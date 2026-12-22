@@ -2,6 +2,11 @@
 
 return [
 
+    'temporary_uploads' => [
+        'ttl_hours' => 24,
+        'consumed_ttl_hours' => 2,
+    ],
+
     'images' => [
 
         'max_pixels' => 20000000,

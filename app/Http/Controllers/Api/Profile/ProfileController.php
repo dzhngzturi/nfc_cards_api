@@ -106,7 +106,7 @@ class ProfileController extends Controller
         $profile = $this->ensureProfile($user);
 
         $data = $request->validate([
-            'avatar' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'avatar' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
             'position' => 'nullable|numeric|min:0|max:100',
         ]);
 
@@ -188,7 +188,7 @@ class ProfileController extends Controller
         $profile = $this->ensureProfile($user);
 
         $data = $request->validate([
-            'cover' => 'required|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'cover' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
             'position' => 'nullable|numeric|min:0|max:100',
         ]);
 

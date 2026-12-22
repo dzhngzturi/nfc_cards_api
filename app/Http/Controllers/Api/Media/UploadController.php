@@ -3,14 +3,14 @@
 namespace App\Http\Controllers\Api\Media;
 
 use App\Http\Controllers\Controller;
-use App\Services\Media\ImageOptimizationService;
+use App\Services\Media\TemporaryUploadService;
 use App\Support\MediaPath;
 use Illuminate\Http\Request;
 
 class UploadController extends Controller
 {
     public function __construct(
-        private ImageOptimizationService $images
+        private readonly TemporaryUploadService $uploads
     ) {}
 
     public function store(Request $request)
@@ -24,15 +24,16 @@ class UploadController extends Controller
             ],
         ]);
 
-        $path = $this->images->store(
+        $upload = $this->uploads->store(
             $data['file'],
-            'uploads/tmp',
-            'temporary'
+            $request->user('sanctum')
         );
 
         return response()->json([
-            'url' => MediaPath::publicPath($path),
-            'path' => $path,
+            'url' => MediaPath::publicPath($upload['path']),
+            'path' => $upload['path'],
+            'upload_token' => $upload['upload_token'],
+            'expires_at' => $upload['expires_at'],
         ], 201);
     }
 }

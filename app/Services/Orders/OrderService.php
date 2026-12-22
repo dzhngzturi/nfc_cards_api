@@ -105,7 +105,8 @@ class OrderService
                             $item['customization'],
                             (int) $order->id,
                             $createdPaths,
-                            $index
+                            $index,
+                            $user
                         );
 
                     $order->items()->create($item);
