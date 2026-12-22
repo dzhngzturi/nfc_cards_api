@@ -219,6 +219,175 @@ class SubscriptionNotificationSenderTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_recovers_stale_processing_without_duplicate_delivery(): void
+    {
+        $notification = $this->createNotification(
+            $this->createSubscription($this->profile()),
+            30,
+            'email',
+            'processing'
+        );
+
+        $notification->update([
+            'attempts' => 1,
+            'last_attempt_at' => now()->subMinutes(30),
+        ]);
+
+        $this->assertSame(0, $this->sender()->sendPending());
+
+        $notification->refresh();
+
+        $this->assertSame('failed', $notification->status);
+        $this->assertSame(1, $notification->attempts);
+        $this->assertNull($notification->next_attempt_at);
+        $this->assertNull($notification->sent_at);
+        $this->assertStringContainsString(
+            'delivery outcome is unknown',
+            $notification->error_message
+        );
+
+        Carbon::setTestNow(now()->addHours(2));
+
+        $this->assertSame(0, $this->sender()->sendPending());
+        $this->assertSame(1, $notification->fresh()->attempts);
+        Mail::assertNothingSent();
+    }
+
+    public function test_recovers_processing_at_final_attempt_and_ignores_recent_attempt(): void
+    {
+        $stale = $this->createNotification(
+            $this->createSubscription($this->profile()),
+            30,
+            'email',
+            'processing'
+        );
+
+        $stale->update([
+            'attempts' => 3,
+            'last_attempt_at' => now()->subHour(),
+        ]);
+
+        $recent = $this->createNotification(
+            $this->createSubscription($this->profile()),
+            30,
+            'email',
+            'processing'
+        );
+
+        $recent->update([
+            'attempts' => 1,
+            'last_attempt_at' => now()->subMinutes(29),
+        ]);
+
+        $this->assertSame(0, $this->sender()->sendPending());
+
+        $this->assertSame('failed', $stale->fresh()->status);
+        $this->assertSame(3, $stale->fresh()->attempts);
+        $this->assertNull($stale->fresh()->next_attempt_at);
+
+        $this->assertSame('processing', $recent->fresh()->status);
+        $this->assertSame(1, $recent->fresh()->attempts);
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_recovers_legacy_processing_using_updated_at(): void
+    {
+        $notification = $this->createNotification(
+            $this->createSubscription($this->profile()),
+            30,
+            'email',
+            'processing'
+        );
+
+        $notification->forceFill([
+            'last_attempt_at' => null,
+            'updated_at' => now()->subHour(),
+        ])->save();
+
+        $this->assertSame(0, $this->sender()->sendPending());
+        $this->assertSame('failed', $notification->fresh()->status);
+        $this->assertNull($notification->fresh()->next_attempt_at);
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_recovery_leaves_admin_and_sent_notifications_unchanged(): void
+    {
+        $subscription = $this->createSubscription($this->profile());
+        $admin = $this->createNotification($subscription, 30, 'admin', 'processing');
+        $sent = $this->createNotification($subscription, 30, 'email', 'sent');
+
+        $admin->update(['last_attempt_at' => now()->subHour()]);
+        $sent->update([
+            'attempts' => 1,
+            'last_attempt_at' => now()->subHour(),
+            'sent_at' => now()->subHour(),
+        ]);
+
+        $this->assertSame(0, $this->sender()->sendPending());
+        $this->assertSame('processing', $admin->fresh()->status);
+        $this->assertSame('sent', $sent->fresh()->status);
+        $this->assertNotNull($sent->fresh()->sent_at);
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_sends_pending_notifications_even_when_recovery_runs(): void
+    {
+        $stale = $this->createNotification(
+            $this->createSubscription($this->profile()),
+            30,
+            'email',
+            'processing'
+        );
+        $stale->update([
+            'attempts' => 1,
+            'last_attempt_at' => now()->subHour(),
+        ]);
+
+        $pending = $this->createNotification(
+            $this->createSubscription($this->profile())
+        );
+
+        $this->assertSame(1, $this->sender()->sendPending());
+        $this->assertSame('failed', $stale->fresh()->status);
+        $this->assertSame('sent', $pending->fresh()->status);
+
+        Mail::assertSent(SubscriptionExpirationMail::class, 1);
+    }
+
+    public function test_late_failure_cannot_reschedule_recovered_notification(): void
+    {
+        $notification = $this->createNotification(
+            $this->createSubscription($this->profile())
+        );
+
+        Mail::shouldReceive('to')
+            ->once()
+            ->andReturnUsing(function () {
+                Carbon::setTestNow(now()->addMinutes(31));
+
+                // Симулира второ изпълнение на командата, докато
+                // първоначалният процес е блокирал.
+                $this->assertSame(0, $this->sender()->sendPending());
+
+                throw new RuntimeException('Late SMTP failure');
+            });
+
+        $this->assertSame(0, $this->sender()->sendPending());
+
+        $notification->refresh();
+
+        $this->assertSame('failed', $notification->status);
+        $this->assertSame(1, $notification->attempts);
+        $this->assertNull($notification->next_attempt_at);
+        $this->assertStringContainsString(
+            'delivery outcome is unknown',
+            $notification->error_message
+        );
+    }
+
     public function test_cancels_outdated_reminder(): void
     {
         $profile = $this->profile();

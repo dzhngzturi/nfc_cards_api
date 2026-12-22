@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Mail\SubscriptionExpirationMail;
 use App\Models\Profile;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Subscriptions\SubscriptionNotificationService;
+use App\Services\Subscriptions\SubscriptionNotificationSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class SubscriptionNotificationTest extends TestCase
@@ -117,6 +120,58 @@ class SubscriptionNotificationTest extends TestCase
         $this->assertNotifications($subscription, 1);
 
         $this->assertDatabaseCount('subscription_notifications', 2);
+    }
+
+    public function test_generation_and_sending_agree_when_expiration_crosses_sofia_midnight(): void
+    {
+        Mail::fake();
+
+        $profile = $this->profile();
+
+        // 23 декември 22:30 UTC е 24 декември 00:30 в София.
+        // От 24 ноември до 24 декември има 30 календарни дни.
+        $subscription = $this->createSubscription(
+            $profile,
+            now()->subMonths(11),
+            Carbon::parse('2026-12-23 22:30:00', 'UTC')
+        );
+
+        $this->assertSame(2, $this->generate());
+        $this->assertNotifications($subscription, 30);
+
+        $this->assertSame(
+            1,
+            app(SubscriptionNotificationSender::class)->sendPending()
+        );
+
+        Mail::assertSent(
+            SubscriptionExpirationMail::class,
+            fn ($mail) => $mail->daysRemaining === 30
+                && $mail->expirationDate === '24.12.2026 г. в 00:30 ч.'
+        );
+
+        $this->assertDatabaseHas('subscription_notifications', [
+            'subscription_id' => $subscription->id,
+            'channel' => 'email',
+            'status' => 'sent',
+        ]);
+    }
+
+    public function test_generation_uses_current_calendar_date_in_sofia(): void
+    {
+        Carbon::setTestNow(
+            Carbon::parse('2026-11-24 22:30:00', 'UTC')
+        );
+
+        $subscription = $this->createSubscription(
+            $this->profile(),
+            now()->subMonths(11),
+            Carbon::parse('2026-12-02 10:00:00', 'UTC')
+        );
+
+        // В София вече е 25 ноември, следователно остават 7 дни.
+        $this->assertSame(2, $this->generate());
+        $this->assertNotifications($subscription, 7);
     }
 
     public function test_does_not_duplicate_notifications(): void

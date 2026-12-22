@@ -11,11 +11,11 @@ Artisan::command('inspire', function () {
 Schedule::command('subscriptions:generate-notifications')
     ->dailyAt('09:00')
     ->timezone('Europe/Sofia')
-    ->withoutOverlapping();
+    ->withoutOverlapping(30);
 
 Schedule::command('subscriptions:send-notifications')
     ->everyMinute()
-    ->withoutOverlapping();
+    ->withoutOverlapping(30);
 
 Schedule::command('media:cleanup-temporary-uploads')
     ->hourly()

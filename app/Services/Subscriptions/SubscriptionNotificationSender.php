@@ -7,6 +7,7 @@ use App\Models\SubscriptionNotification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -14,6 +15,11 @@ use Throwable;
 class SubscriptionNotificationSender
 {
     private const MAX_ATTEMPTS = 3;
+
+    private const PROCESSING_TIMEOUT_MINUTES = 30;
+
+    private const INTERRUPTED_DELIVERY_MESSAGE =
+        'Email processing timed out; delivery outcome is unknown. Automatic retry disabled.';
 
     private const RETRY_DELAYS = [
         1 => 15,
@@ -49,6 +55,8 @@ class SubscriptionNotificationSender
      */
     public function sendPending(): int
     {
+        $this->recoverStuck();
+
         $sent = 0;
 
         $this->eligibleNotifications()
@@ -61,6 +69,37 @@ class SubscriptionNotificationSender
             });
 
         return $sent;
+    }
+
+    /**
+     * Освобождава известия, останали в processing след прекъсване.
+     * Не изпраща повторно при неизвестен резултат от SMTP.
+     */
+    private function recoverStuck(): void
+    {
+        $cutoff = now()->subMinutes(self::PROCESSING_TIMEOUT_MINUTES);
+
+        $recovered = SubscriptionNotification::query()
+            ->where('channel', 'email')
+            ->where('status', 'processing')
+            ->where(function ($query) use ($cutoff) {
+                $query->where('last_attempt_at', '<=', $cutoff)
+                    ->orWhere(function ($legacy) use ($cutoff) {
+                        $legacy->whereNull('last_attempt_at')
+                            ->where('updated_at', '<=', $cutoff);
+                    });
+            })
+            ->update([
+                'status' => 'failed',
+                'next_attempt_at' => null,
+                'error_message' => self::INTERRUPTED_DELIVERY_MESSAGE,
+            ]);
+
+        if ($recovered > 0) {
+            Log::warning('Recovered stuck subscription email notifications.', [
+                'count' => $recovered,
+            ]);
+        }
     }
 
     /**
@@ -82,8 +121,15 @@ class SubscriptionNotificationSender
             return false;
         }
 
+        // При невъзможност да прочетем заявения запис, оставяме
+        // recovery механизма да го обработи, вместо да планираме retry.
+        $notification->refresh();
+
+        if ($notification->status !== 'processing') {
+            return false;
+        }
+
         try {
-            $notification->refresh();
             $notification->load('profile.user');
 
             $profile = $notification->profile;
@@ -130,6 +176,11 @@ class SubscriptionNotificationSender
                 );
             }
 
+            // Не изпращаме, ако междувременно recovery е приключил записа.
+            if (! $this->processingAttempt($notification)->exists()) {
+                return false;
+            }
+
             Mail::to($user->email)->send(
                 new SubscriptionExpirationMail(
                     customerName: $profile->full_name
@@ -153,14 +204,33 @@ class SubscriptionNotificationSender
         // Записваме успешното изпращане извън catch блока.
         // При проблем с базата след SMTP изпращане
         // не планираме автоматично повторно изпращане.
-        $notification->update([
+        $updated = $this->processingAttempt($notification)->update([
             'status' => 'sent',
             'sent_at' => now(),
             'next_attempt_at' => null,
             'error_message' => null,
         ]);
 
-        return true;
+        if (! $updated) {
+            Log::warning('Subscription email completed after processing was closed.', [
+                'notification_id' => $notification->id,
+                'attempt' => $notification->attempts,
+            ]);
+        }
+
+        return $updated === 1;
+    }
+
+    /**
+     * Само текущият processing опит може да запише крайния резултат.
+     */
+    private function processingAttempt(
+        SubscriptionNotification $notification
+    ): Builder {
+        return SubscriptionNotification::query()
+            ->whereKey($notification->id)
+            ->where('status', 'processing')
+            ->where('attempts', $notification->attempts);
     }
 
     /**
@@ -169,7 +239,7 @@ class SubscriptionNotificationSender
     private function cancel(
         SubscriptionNotification $notification
     ): void {
-        $notification->update([
+        $this->processingAttempt($notification)->update([
             'status' => 'cancelled',
             'next_attempt_at' => null,
             'error_message' => null,
@@ -192,7 +262,7 @@ class SubscriptionNotificationSender
             ? now()->addMinutes($delay)
             : null;
 
-        $notification->update([
+        $this->processingAttempt($notification)->update([
             'status' => 'failed',
             'next_attempt_at' => $nextAttemptAt,
             'error_message' => Str::limit(

@@ -21,7 +21,7 @@ class SubscriptionNotificationService
     public function generate(): int
     {
         $created = 0;
-        $today = now()->startOfDay();
+        $today = now('Europe/Sofia')->startOfDay();
 
         Profile::query()
             ->whereHas('subscriptions', function ($query) {
@@ -43,6 +43,7 @@ class SubscriptionNotificationService
 
                     $expiration = $subscription->ends_at
                         ->copy()
+                        ->timezone('Europe/Sofia')
                         ->startOfDay();
 
                     $daysRemaining = (int) $today
