@@ -30,6 +30,6 @@ class SuperAdminCompatibilityTest extends TestCase
     public function test_super_admin_cannot_create_staff_before_permissions_are_ready(): void
     {
         Sanctum::actingAs(User::factory()->create(['role' => 'super_admin']));
-        $this->postJson('/api/admin/users', ['name' => 'Staff', 'email' => 'staff@example.com', 'role' => 'admin'])->assertUnprocessable();
+        $this->postJson('/api/admin/users', ['name' => 'Staff', 'email' => 'staff@example.com', 'password' => 'SecurePassword123!', 'role' => 'admin'])->assertUnprocessable()->assertJsonValidationErrors('role');
     }
 }

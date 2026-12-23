@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\Users;
 
+use App\Support\PasswordRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -23,11 +24,7 @@ class StoreUserRequest extends FormRequest
                 'max:255',
                 'unique:users,email',
             ],
-            'password' => [
-                'nullable',
-                'string',
-                'min:12',
-            ],
+            'password' => PasswordRules::forCreation(),
             'role' => [
                 'sometimes',
                 Rule::in(['user']),

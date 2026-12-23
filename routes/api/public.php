@@ -16,7 +16,7 @@ use App\Http\Controllers\Api\Orders\PaymentSettingsController;
 
 // Authentication — само вход
 Route::post('/login', [AuthController::class, 'login'])
-  ->middleware('throttle:10,1');
+  ->middleware('throttle:auth-login');
 
 // Public website CMS
 Route::get('/public/site-sections', [PublicSiteController::class, 'index']);

@@ -8,11 +8,11 @@ use App\Http\Requests\Admin\Users\UpdateUserRequest;
 use App\Http\Requests\Admin\Users\UpdateUserStatusRequest;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use App\Models\ContactLead;
 use App\Models\Profile;
 use App\Models\Subscription;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class AdminUserController extends Controller
 {
@@ -30,23 +30,15 @@ class AdminUserController extends Controller
     {
         $data = $request->validated();
 
-        $generatedPassword = null;
-
-        if (empty($data['password'])) {
-            $generatedPassword = Str::random(20);
-            $data['password'] = $generatedPassword;
-        }
-
         $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
-            'password' => $data['password'],
+            'password' => Hash::make($data['password']),
             'role' => 'user',
         ]);
 
         return response()->json([
             'user' => $user,
-            'temporary_password' => $generatedPassword,
         ], 201);
     }
 

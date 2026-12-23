@@ -53,21 +53,22 @@ class AdminUserTest extends TestCase
         $this->getJson('/api/admin/users')->assertOk()->assertJsonStructure(['users']);
     }
 
-    public function test_admin_can_create_client_with_generated_password_and_profile(): void
+    public function test_admin_creates_profile_for_client_with_supplied_password(): void
     {
         $this->admin();
 
-        $response = $this->postJson('/api/admin/users', [
+        $password = 'SecurePassword123!';
+
+        $this->postJson('/api/admin/users', [
             'name' => 'Ivan Petrov',
             'email' => 'ivan@example.com',
-        ])->assertCreated()->assertJsonPath('user.role', 'user');
-
-        $temporaryPassword = $response->json('temporary_password');
-        $this->assertIsString($temporaryPassword);
-        $this->assertGreaterThanOrEqual(12, strlen($temporaryPassword));
+            'password' => $password,
+        ])->assertCreated()
+            ->assertJsonPath('user.role', 'user')
+            ->assertJsonMissingPath('temporary_password');
 
         $user = User::where('email', 'ivan@example.com')->firstOrFail();
-        $this->assertTrue(Hash::check($temporaryPassword, $user->password));
+        $this->assertTrue(Hash::check($password, $user->password));
         $this->assertDatabaseHas('profiles', [
             'user_id' => $user->id,
             'full_name' => 'Ivan Petrov',
@@ -84,7 +85,7 @@ class AdminUserTest extends TestCase
             'email' => 'maria@example.com',
             'password' => 'VerySecurePassword123!',
             'role' => 'user',
-        ])->assertCreated()->assertJsonPath('temporary_password', null);
+        ])->assertCreated()->assertJsonMissingPath('temporary_password');
 
         $user = User::where('email', 'maria@example.com')->firstOrFail();
         $this->assertTrue(Hash::check('VerySecurePassword123!', $user->password));
@@ -98,6 +99,7 @@ class AdminUserTest extends TestCase
         $this->postJson('/api/admin/users', [
             'name' => 'New Admin',
             'email' => 'new-admin@example.com',
+            'password' => 'SecurePassword123!',
             'role' => 'admin',
         ])->assertUnprocessable()->assertJsonValidationErrors('role');
 
@@ -112,6 +114,7 @@ class AdminUserTest extends TestCase
         $this->postJson('/api/admin/users', [
             'name' => 'Duplicate',
             'email' => 'existing@example.com',
+            'password' => 'SecurePassword123!',
         ])->assertUnprocessable()->assertJsonValidationErrors('email');
     }
 

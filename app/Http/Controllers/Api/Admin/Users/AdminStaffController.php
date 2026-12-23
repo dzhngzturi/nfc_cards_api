@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\Users\UpdateStaffStatusRequest;
 use App\Models\User;
 use App\Support\AdminPermissions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class AdminStaffController extends Controller
 {
@@ -27,7 +28,7 @@ class AdminStaffController extends Controller
     {
         $data = $request->validated();
         $user = DB::transaction(function () use ($data) {
-            $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password'], 'role' => 'admin']);
+            $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => Hash::make($data['password']), 'role' => 'admin']);
             $user->forceFill(['permissions' => $data['permissions']])->save();
             return $user->refresh();
         });
