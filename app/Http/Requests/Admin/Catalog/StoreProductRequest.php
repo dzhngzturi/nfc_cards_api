@@ -30,12 +30,7 @@ class StoreProductRequest extends FormRequest
                 'unique:products,slug',
             ],
             'description' => ['nullable', 'string'],
-            'price_cents' => [
-                'required',
-                'integer',
-                'min:0',
-                'max:' . OrderMoneyLimits::MAX_CENTS,
-            ],
+            'price_cents' => OrderMoneyLimits::priceRules(),
             'type' => ['required', 'string', 'max:100'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],

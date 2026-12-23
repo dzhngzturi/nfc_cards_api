@@ -35,12 +35,7 @@ class UpdateProductVariantRequest extends FormRequest
                 'string',
                 'max:255',
             ],
-            'price_cents' => [
-                'sometimes',
-                'integer',
-                'min:0',
-                'max:' . OrderMoneyLimits::MAX_CENTS,
-            ],
+            'price_cents' => OrderMoneyLimits::priceRules(partial: true),
             'sort_order' => [
                 'sometimes',
                 'integer',

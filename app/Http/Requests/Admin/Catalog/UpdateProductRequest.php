@@ -42,12 +42,7 @@ class UpdateProductRequest extends FormRequest
                 'nullable',
                 'string',
             ],
-            'price_cents' => [
-                'sometimes',
-                'integer',
-                'min:0',
-                'max:' . OrderMoneyLimits::MAX_CENTS,
-            ],
+            'price_cents' => OrderMoneyLimits::priceRules(partial: true),
             'type' => [
                 'sometimes',
                 'required',

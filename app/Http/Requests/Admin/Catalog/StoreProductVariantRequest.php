@@ -25,12 +25,7 @@ class StoreProductVariantRequest extends FormRequest
                     ->where('product_id', $product->id),
             ],
             'name' => ['required', 'string', 'max:255'],
-            'price_cents' => [
-                'required',
-                'integer',
-                'min:0',
-                'max:' . OrderMoneyLimits::MAX_CENTS,
-            ],
+            'price_cents' => OrderMoneyLimits::priceRules(),
             'sort_order' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
             'is_custom_design' => ['sometimes', 'boolean'],
