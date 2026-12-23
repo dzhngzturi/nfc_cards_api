@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\MediaReferences;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -16,17 +17,6 @@ class AuditSiteMedia extends Command
     private const MINIMUM_AGE_DAYS = 30;
 
     private const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-
-    // Query the raw tables to include inactive and soft-deleted records.
-    private const REFERENCE_COLUMNS = [
-        'site_sections' => ['title', 'content', 'settings'],
-        'site_settings' => ['value'],
-        'categories' => ['image_url', 'description'],
-        'products' => ['description'],
-        'product_variants' => ['images', 'meta'],
-        'order_items' => ['image_front', 'customization'],
-        'profiles' => ['avatar_url', 'cover_image_url', 'website', 'jumplink_url', 'social_links', 'bio'],
-    ];
 
     public function handle(): int
     {
@@ -44,12 +34,10 @@ class AuditSiteMedia extends Command
 
         // Only inspect generated filenames directly inside the CMS folders.
         // Leave manually named and unrelated files untouched.
-        foreach (
-            [
-                'site-media/images' => 'webp|jpg|jpeg|png',
-                'site-media/videos' => 'mp4|webm',
-            ] as $folder => $extensions
-        ) {
+        foreach ([
+            'site-media/images' => 'webp|jpg|jpeg|png',
+            'site-media/videos' => 'mp4|webm',
+        ] as $folder => $extensions) {
             $pattern = '~\A' . $folder . '/(' . self::UUID_PATTERN
                 . ')\.(?:' . $extensions . ')\z~i';
 
@@ -72,7 +60,7 @@ class AuditSiteMedia extends Command
 
         $unused = array_filter(
             $candidates,
-            fn(string $id): bool => ! isset($referenced[$id])
+            fn (string $id): bool => ! isset($referenced[$id])
         );
 
         ksort($unused);
@@ -139,7 +127,7 @@ class AuditSiteMedia extends Command
         $wanted = array_fill_keys($ids, true);
         $referenced = [];
 
-        foreach (self::REFERENCE_COLUMNS as $table => $columns) {
+        foreach (MediaReferences::COLUMNS as $table => $columns) {
             DB::table($table)
                 ->select(['id', ...$columns])
                 ->chunkById(100, function ($rows) use ($columns, $wanted, &$referenced): void {

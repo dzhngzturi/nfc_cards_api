@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
-use Illuminate\Support\Str;
+use App\Services\Profile\ProfileService;
 use App\Models\Profile;
 use App\Support\AdminPermissions;
 
@@ -71,10 +71,7 @@ class User extends Authenticatable
     {
         static::created(function (User $user) {
             if (! $user->profile) {
-                $user->profile()->create([
-                    'full_name' => $user->name ?? 'New User',
-                    'slug'      => Str::slug($user->name ?: 'user') . '-' . $user->id,
-                ]);
+                app(ProfileService::class)->ensure($user);
             }
         });
     }
