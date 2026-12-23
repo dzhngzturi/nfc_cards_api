@@ -1,14 +1,13 @@
 <?php
+
 namespace App\Mail;
 
 use App\Models\ContactLead; // Импортираме модела ContactLead, за да го използваме
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Mail;
 
 class LeadSubmittedMail extends Mailable
 {

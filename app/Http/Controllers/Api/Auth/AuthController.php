@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\PasswordRules;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -12,40 +13,9 @@ use Illuminate\Validation\ValidationException;
 class AuthController extends Controller
 {
     /**
-     * Register new user
-     */
-    public function register(Request $request)
-    {
-        $validated = $request->validate([
-            'name'     => 'required|string|max:255',
-            'email'    => 'required|string|email|max:255|unique:users',
-            'password' => [...PasswordRules::forCreation(), 'confirmed'],
-        ]);
-
-        $user = User::create([
-            'name'     => $validated['name'],
-            'email'    => $validated['email'],
-            'password' => Hash::make($validated['password']),
-        ]);
-
-        $token = $user->createToken('api-token')->plainTextToken;
-
-        return response()->json([
-            'user'  => [
-                'id'    => $user->id,
-                'name'  => $user->name,
-                'email' => $user->email,
-                'role'  => $user->role ?? 'user',
-                'permissions' => $user->role === 'admin' ? ($user->permissions ?? []) : [],
-            ],
-            'token' => $token,
-        ], 201);
-    }
-
-    /**
      * Login user
      */
-    public function login(Request $request)
+    public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'email'    => ['required', 'string', 'email', 'max:255'],
@@ -67,20 +37,14 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $token,
-            'user'  => [
-                'id'    => $user->id,
-                'name'  => $user->name,
-                'email' => $user->email,
-                'role'  => $user->role ?? 'user',
-                'permissions' => $user->role === 'admin' ? ($user->permissions ?? []) : [],
-            ],
+            'user' => $this->userPayload($user),
         ]);
     }
 
     /**
      * Logout user
      */
-    public function logout(Request $request)
+    public function logout(Request $request): JsonResponse
     {
         if ($user = $request->user()) {
             $user->tokens()->delete();
@@ -92,16 +56,21 @@ class AuthController extends Controller
     /**
      * Get current authenticated user
      */
-    public function me(Request $request)
+    public function me(Request $request): JsonResponse
     {
         $user = $request->user();
 
-        return response()->json([
-            'id'    => $user->id,
-            'name'  => $user->name,
+        return response()->json($this->userPayload($user));
+    }
+
+    private function userPayload(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
             'email' => $user->email,
-            'role'  => $user->role ?? 'user',
+            'role' => $user->role ?? 'user',
             'permissions' => $user->role === 'admin' ? ($user->permissions ?? []) : [],
-        ]);
+        ];
     }
 }
