@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Api\Admin\Site;
 
 use App\Http\Controllers\Controller;
 use App\Models\SiteSection;
+use App\Support\OrderedIds;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use App\Http\Requests\Admin\Site\SaveSiteSectionRequest;
 use App\Services\Site\SiteSectionService;
 
@@ -148,36 +148,7 @@ class AdminSiteSectionController extends Controller
     {
         $page = $this->page($request);
 
-        $data = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => [
-                'required',
-                'integer',
-                'distinct',
-                Rule::exists('site_sections', 'id')
-                    ->where('page_key', $page)
-                    ->whereNull('deleted_at'),
-            ],
-        ]);
-
-        $current = SiteSection::where('page_key', $page)
-            ->pluck('id')
-            ->map(fn($id) => (int) $id)
-            ->sort()
-            ->values()
-            ->all();
-
-        $submitted = collect($data['ids'])
-            ->map(fn($id) => (int) $id)
-            ->sort()
-            ->values()
-            ->all();
-
-        if ($current !== $submitted) {
-            throw ValidationException::withMessages([
-                'ids' => 'Изпрати всички секции на избраната страница точно веднъж.',
-            ]);
-        }
+        $data = $request->validate(OrderedIds::rules());
 
         $this->sections->reorder($data['ids'], $page);
 

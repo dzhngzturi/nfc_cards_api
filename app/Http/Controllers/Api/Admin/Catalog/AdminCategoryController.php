@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\Catalog\StoreCategoryRequest;
 use App\Http\Requests\Admin\Catalog\UpdateCategoryRequest;
 use App\Http\Requests\Admin\Catalog\ReorderCategoriesRequest;
 use App\Models\Category;
+use App\Support\OrderedIds;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -90,13 +91,7 @@ class AdminCategoryController extends Controller
     {
         $data = $request->validated();
 
-        DB::transaction(function () use ($data) {
-            foreach ($data['ids'] as $position => $id) {
-                Category::whereKey($id)->update([
-                    'sort_order' => $position,
-                ]);
-            }
-        });
+        OrderedIds::apply(Category::query(), $data['ids']);
 
         return response()->json([
             'message' => 'Categories reordered successfully.',

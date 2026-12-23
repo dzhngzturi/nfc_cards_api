@@ -3,6 +3,7 @@
 namespace App\Services\Site;
 
 use App\Models\SiteSection;
+use App\Support\OrderedIds;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -57,13 +58,12 @@ class SiteSectionService
 
     public function reorder(array $ids, string $page): void
     {
-        DB::transaction(function () use ($ids, $page) {
-            foreach ($ids as $position => $id) {
-                SiteSection::where('page_key', $page)
-                    ->whereKey($id)
-                    ->update(['position' => $position]);
-            }
-        });
+        OrderedIds::apply(
+            SiteSection::query()->where('page_key', $page),
+            $ids,
+            'position',
+            'Изпрати всички секции на избраната страница точно веднъж.'
+        );
     }
 
 

@@ -7,9 +7,9 @@ use App\Http\Requests\Admin\Catalog\StoreProductRequest;
 use App\Http\Requests\Admin\Catalog\UpdateProductRequest;
 use App\Http\Requests\Admin\Catalog\ReorderProductsRequest;
 use App\Models\Product;
+use App\Support\OrderedIds;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class AdminProductController extends Controller
 {
@@ -83,13 +83,7 @@ class AdminProductController extends Controller
     {
         $data = $request->validated();
 
-        DB::transaction(function () use ($data) {
-            foreach ($data['ids'] as $position => $id) {
-                Product::whereKey($id)->update([
-                    'sort_order' => $position,
-                ]);
-            }
-        });
+        OrderedIds::apply(Product::query(), $data['ids']);
 
         return response()->json([
             'message' => 'Products reordered successfully.',

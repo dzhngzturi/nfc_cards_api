@@ -8,8 +8,8 @@ use App\Http\Requests\Admin\Catalog\UpdateProductVariantRequest;
 use App\Http\Requests\Admin\Catalog\ReorderProductVariantsRequest;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Support\OrderedIds;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 
 class AdminProductVariantController extends Controller
 {
@@ -80,15 +80,10 @@ class AdminProductVariantController extends Controller
     ): JsonResponse {
         $data = $request->validated();
 
-        DB::transaction(function () use ($data, $product) {
-            foreach ($data['ids'] as $position => $id) {
-                $product->variants()
-                    ->whereKey($id)
-                    ->update([
-                        'sort_order' => $position,
-                    ]);
-            }
-        });
+        OrderedIds::apply(
+            ProductVariant::query()->where('product_id', $product->id),
+            $data['ids']
+        );
 
         return response()->json([
             'message' => 'Variants reordered successfully.',

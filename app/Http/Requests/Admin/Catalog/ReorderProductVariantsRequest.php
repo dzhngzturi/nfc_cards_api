@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Admin\Catalog;
 
+use App\Support\OrderedIds;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class ReorderProductVariantsRequest extends FormRequest
 {
@@ -14,16 +14,6 @@ class ReorderProductVariantsRequest extends FormRequest
 
     public function rules(): array
     {
-        $product = $this->route('product');
-        return [
-            'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => [
-                'required',
-                'integer',
-                'distinct',
-                Rule::exists('product_variants', 'id')
-                    ->where('product_id', $product->id),
-            ],
-        ];
+        return OrderedIds::rules();
     }
 }
