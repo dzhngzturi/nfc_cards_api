@@ -34,6 +34,9 @@ Route::get('/categories', [AdminCategoryController::class, 'index'])->middleware
 
     Route::get('/products', [AdminProductController::class, 'index'])->middleware('permission:products.manage');
 
+    Route::get('/products/category-options', [AdminProductController::class, 'categoryOptions'])
+      ->middleware('permission:products.manage');
+
     Route::post('/products', [AdminProductController::class, 'store'])->middleware('permission:products.manage');
 
     Route::post('/products/reorder', [AdminProductController::class, 'reorder'])->middleware('permission:products.manage');

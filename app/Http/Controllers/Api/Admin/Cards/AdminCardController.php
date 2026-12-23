@@ -9,6 +9,7 @@ use App\Models\Card;
 use App\Models\Profile;
 use App\Models\User;
 use App\Services\Subscriptions\CardSubscriptionService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -59,6 +60,24 @@ class AdminCardController extends Controller
         );
 
         return response()->json($paginator);
+    }
+
+    /** Minimal customer selector for staff who may create cards. */
+    public function ownerOptions(Request $request): JsonResponse
+    {
+        $columns = ['id', 'name'];
+
+        // Preserve the existing email label for users permitted to manage clients.
+        if ($request->user()->hasPermission('users.manage')) {
+            $columns[] = 'email';
+        }
+
+        return response()->json(
+            User::query()
+                ->where('role', 'user')
+                ->orderBy('id')
+                ->get($columns)
+        );
     }
 
     /** POST /api/admin/cards */

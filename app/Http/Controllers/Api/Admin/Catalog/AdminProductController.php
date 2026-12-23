@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Catalog\StoreProductRequest;
 use App\Http\Requests\Admin\Catalog\UpdateProductRequest;
 use App\Http\Requests\Admin\Catalog\ReorderProductsRequest;
+use App\Models\Category;
 use App\Models\Product;
 use App\Support\OrderedIds;
 use Illuminate\Http\JsonResponse;
@@ -30,6 +31,17 @@ class AdminProductController extends Controller
             ->get();
 
         return response()->json($products);
+    }
+
+    /** Minimal lookup for a staff member managing products, not categories. */
+    public function categoryOptions(): JsonResponse
+    {
+        return response()->json(
+            Category::query()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get(['id', 'name'])
+        );
     }
 
     public function show(Product $product): JsonResponse
