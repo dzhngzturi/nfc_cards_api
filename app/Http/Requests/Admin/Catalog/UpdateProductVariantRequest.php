@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\Catalog;
 
+use App\Support\CatalogMedia;
 use App\Support\OrderMoneyLimits;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -49,8 +50,7 @@ class UpdateProductVariantRequest extends FormRequest
                 'sometimes',
                 'boolean',
             ],
-            'images' => ['sometimes', 'nullable', 'array'],
-            'meta' => ['sometimes', 'nullable', 'array'],
+            ...CatalogMedia::variantRules(partial: true),
         ];
     }
 }

@@ -4,6 +4,7 @@ namespace App\Services\Orders;
 
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Support\CatalogMedia;
 use App\Support\OrderMoneyLimits;
 use Illuminate\Validation\ValidationException;
 
@@ -159,9 +160,7 @@ class OrderPricingService
                 'product_name' => $product->name,
                 'product_variant_id' => $variant?->id,
                 'variant_name' => $variant?->name,
-                'image_front' => $variant && is_array($variant->images)
-                    ? ($variant->images['front'] ?? null)
-                    : null,
+                'image_front' => CatalogMedia::snapshotFront($variant?->images),
                 'quantity' => $quantity,
                 'unit_price_cents' => $unitPrice,
                 'line_total_cents' => $lineTotal,

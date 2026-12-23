@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\Catalog;
 
+use App\Support\CatalogMedia;
 use App\Support\OrderMoneyLimits;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -29,8 +30,7 @@ class StoreProductVariantRequest extends FormRequest
             'sort_order' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
             'is_custom_design' => ['sometimes', 'boolean'],
-            'images' => ['nullable', 'array'],
-            'meta' => ['nullable', 'array'],
+            ...CatalogMedia::variantRules(),
         ];
     }
 }
