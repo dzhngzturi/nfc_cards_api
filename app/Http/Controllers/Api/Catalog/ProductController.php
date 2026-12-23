@@ -17,13 +17,8 @@ class ProductController extends Controller
         ]);
 
         $products = Product::query()
-            ->active()
-            ->with([
-                'category',
-                'variants' => fn($query) =>
-                $query->where('is_active', true)
-                    ->orderBy('sort_order'),
-            ])
+            ->purchasable()
+            ->with(['category', 'activeVariants'])
             ->when(
                 isset($data['type']),
                 fn($query) => $query->where('type', $data['type'])
@@ -50,14 +45,9 @@ class ProductController extends Controller
     public function show(string $slug): JsonResponse
     {
         $product = Product::query()
-            ->active()
+            ->purchasable()
             ->where('slug', $slug)
-            ->with([
-                'category',
-                'variants' => fn($query) =>
-                $query->where('is_active', true)
-                    ->orderBy('sort_order'),
-            ])
+            ->with(['category', 'activeVariants'])
             ->firstOrFail();
 
         return response()->json(
@@ -86,7 +76,7 @@ class ProductController extends Controller
                 ]
                 : null,
 
-            'variants' => $product->variants
+            'variants' => $product->activeVariants
                 ->map(fn($variant) => [
                     'id' => $variant->id,
                     'slug' => $variant->slug,

@@ -13,10 +13,7 @@ class ProductVariantController extends Controller
         $variant = ProductVariant::query()
             ->with('product')
             ->whereKey($id->id)
-            ->where('is_active', true)
-            ->whereHas('product', function ($query) {
-                $query->where('is_active', true);
-            })
+            ->available()
             ->firstOrFail();
 
         return response()->json([

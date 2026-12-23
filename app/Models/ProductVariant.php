@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class ProductVariant extends Model
@@ -17,6 +18,20 @@ class ProductVariant extends Model
         'is_active' => 'boolean',
         'is_custom_design' => 'boolean',
     ];
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
+
+    /**
+     * A variant is available only when it and its parent product are active.
+     */
+    public function scopeAvailable(Builder $query): Builder
+    {
+        return $query->active()
+            ->whereHas('product', fn (Builder $product) => $product->available());
+    }
 
     public function product()
     {

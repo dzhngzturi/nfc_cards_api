@@ -26,21 +26,16 @@ class OrderPricingService
         $variants = ProductVariant::query()
             ->with('product')
             ->whereIn('id', $variantIds)
-            ->where('is_active', true)
-            ->whereHas('product', function ($query) {
-                $query->where('is_active', true);
-            })
+            ->available()
             ->get()
             ->keyBy('id');
 
         $products = Product::query()
             ->whereIn('id', $productIds)
-            ->where('is_active', true)
+            ->available()
             ->withExists([
                 'variants as has_variants',
-                'variants as has_active_variants' => function ($query) {
-                    $query->where('is_active', true);
-                },
+                'activeVariants as has_active_variants',
             ])
             ->get()
             ->keyBy('id');

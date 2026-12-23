@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Product extends Model
@@ -30,9 +32,14 @@ class Product extends Model
     /**
      * Един продукт има много варианти (цветове/модели + custom).
      */
-    public function variants()
+    public function variants(): HasMany
     {
         return $this->hasMany(ProductVariant::class)->orderBy('sort_order');
+    }
+
+    public function activeVariants(): HasMany
+    {
+        return $this->variants()->active();
     }
 
     /**
@@ -49,6 +56,32 @@ class Product extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * Effective product activity: active product, and either no category
+     * or an active parent category. Use the same rule for catalog and orders.
+     */
+    public function scopeAvailable(Builder $query): Builder
+    {
+        return $query->active()
+            ->where(function (Builder $query): void {
+                $query->whereNull('category_id')
+                    ->orWhereHas('category', fn (Builder $category) => $category->active());
+            });
+    }
+
+    /**
+     * Do not present a product with only inactive variants as a
+     * standalone product. Products that never had variants remain valid.
+     */
+    public function scopePurchasable(Builder $query): Builder
+    {
+        return $query->available()
+            ->where(function (Builder $query): void {
+                $query->whereDoesntHave('variants')
+                    ->orWhereHas('activeVariants');
+            });
     }
 
     /**
