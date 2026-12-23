@@ -97,6 +97,8 @@ class OrderService
 
                     'email_confirm_token' => Str::random(48),
                     'email_confirmed_at' => null,
+                    // Save the enqueue intent in the same transaction as the order.
+                    'confirmation_email_pending' => true,
                 ]);
 
                 foreach ($resolvedItems as $index => $item) {
@@ -142,7 +144,7 @@ class OrderService
             } catch (Throwable $e) {
                 Log::error('Order confirmation email queue failed', [
                     'order_id' => $order->id,
-                    'error' => $e->getMessage(),
+                    'exception' => get_class($e),
                 ]);
             }
         });

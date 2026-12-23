@@ -34,6 +34,7 @@ class Order extends Model
 
         'email_confirm_token',
         'email_confirmed_at',
+        'confirmation_email_pending',
 
         'admin_confirmed_at',
         'confirmed_by_admin_id',
@@ -48,6 +49,7 @@ class Order extends Model
         'payment_ref',
         'idempotency_key',
         'request_hash',
+        'confirmation_email_pending',
     ];
 
     protected $casts = [
@@ -57,6 +59,7 @@ class Order extends Model
         'total_cents' => 'integer',
 
         'email_confirmed_at' => 'datetime',
+        'confirmation_email_pending' => 'boolean',
 
         'admin_confirmed_at' => 'datetime',
         'confirmed_by_admin_id' => 'integer',

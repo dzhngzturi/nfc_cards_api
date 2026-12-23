@@ -124,7 +124,7 @@ class AdminOrderController extends Controller
         } catch (Throwable $e) {
             Log::error('Admin order confirmation resend failed', [
                 'order_id' => $order->id,
-                'error' => $e->getMessage(),
+                'exception' => get_class($e),
             ]);
 
             return response()->json([

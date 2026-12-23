@@ -7,27 +7,51 @@ use App\Models\Order;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class OrderConfirmationService
 {
-    public function queue(Order $order): void
+    /**
+     * Attempt a recorded enqueue intent. The order row lock serializes the
+     * request callback, scheduled recovery and any administrator resend.
+     */
+    public function queue(Order $order): bool
     {
-        if ($order->email_confirmed_at !== null) {
-            throw new \LogicException(
-                'Order email is already confirmed.'
+        return DB::transaction(function () use ($order): bool {
+            $current = Order::query()
+                ->lockForUpdate()
+                ->find($order->getKey());
+
+            if ($current === null || !$current->confirmation_email_pending) {
+                return false;
+            }
+
+            // Clearing the intent and writing the database queue job take
+            // place in the same transaction when both use the same connection.
+            // If enqueue throws, the pending flag is rolled back to true.
+            if (!$current->update(['confirmation_email_pending' => false])) {
+                throw new RuntimeException('Could not update confirmation queue state.');
+            }
+
+            if (
+                $current->email_confirmed_at !== null ||
+                in_array($current->status, ['completed', 'cancelled'], true) ||
+                !$current->email_confirm_token
+            ) {
+                return false;
+            }
+
+            $mail = new ConfirmOrderMail(
+                $current,
+                $this->confirmationUrl($current)
             );
-        }
 
-        if (!$order->email_confirm_token) {
-            throw new \LogicException(
-                'Order confirmation token is missing.'
-            );
-        }
+            // The order itself has already been committed. Do not defer
+            // enqueue until AFTER this recovery transaction commits.
+            Mail::to($current->customer_email)->queue($mail->beforeCommit());
 
-        $confirmUrl = $this->confirmationUrl($order);
-
-        Mail::to($order->customer_email)
-            ->queue(new ConfirmOrderMail($order, $confirmUrl));
+            return true;
+        });
     }
 
     public function confirmationUrl(Order $order): string
@@ -59,6 +83,7 @@ class OrderConfirmationService
             $order->update([
                 'email_confirmed_at' => now(),
                 'email_confirm_token' => null,
+                'confirmation_email_pending' => false,
             ]);
 
             return true;
@@ -84,7 +109,13 @@ class OrderConfirmationService
 
             if (!$order->email_confirm_token) {
                 $order->email_confirm_token = Str::random(48);
-                $order->save();
+            }
+
+            // Persist even if the after-commit enqueue attempt fails.
+            $order->confirmation_email_pending = true;
+
+            if (!$order->save()) {
+                throw new RuntimeException('Could not save confirmation queue state.');
             }
 
             DB::afterCommit(function () use ($order) {

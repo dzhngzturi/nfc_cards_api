@@ -20,3 +20,7 @@ Schedule::command('subscriptions:send-notifications')
 Schedule::command('media:cleanup-temporary-uploads')
     ->hourly()
     ->withoutOverlapping();
+
+Schedule::command('orders:recover-confirmation-emails')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(30);
