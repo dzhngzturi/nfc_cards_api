@@ -3,45 +3,21 @@
 namespace App\Http\Controllers\Api\Cards;
 
 use App\Http\Controllers\Controller;
-use App\Models\Card;
 use App\Models\ContactLead;
-use App\Services\Subscriptions\CardSubscriptionService;
+use App\Services\Cards\PublicCardAccessService;
 use Illuminate\Http\Request;
 use App\Mail\LeadSubmittedMail;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Log; // Add the missing import for Log
+use Illuminate\Support\Facades\Log;
 
 class PublicLeadController extends Controller
 {
     /**
      * POST /api/public/cards/{uid}/lead
      */
-    public function store(Request $request, string $uid, CardSubscriptionService $subscriptionService)
+    public function store(Request $request, string $uid, PublicCardAccessService $access)
     {
-        $card = Card::where('uid', $uid)
-            ->where('status', 'active')
-            ->whereHas('user', function ($query) {
-                $query->where('is_active', true);
-            })
-            ->with(['profile.user', 'user.profile'])
-            ->firstOrFail();
-
-        $profile = $card->profile
-            ?? $card->user?->profile;
-
-        if (! $profile || ! $profile->is_public || ! $profile->user?->is_active) {
-            abort(404);
-        }
-
-        $hasActiveSubscription = $subscriptionService->isActive($profile);
-
-        if (! $hasActiveSubscription) {
-            return response()->json([
-                'message' => 'Абонаментът на тази дигитална визитка е изтекъл или не е активиран.',
-                'code' => 'SUBSCRIPTION_REQUIRED',
-            ], 403);
-        }
-
+        ['card' => $card, 'profile' => $profile] = $access->resolve($uid);
 
         $data = $request->validate([
             'name'    => 'required|string|max:255',
@@ -59,7 +35,7 @@ class PublicLeadController extends Controller
         $lead = ContactLead::create($data);
 
 
-        if ($profile && $profile->email) {
+        if ($profile->email) {
             try {
                 Mail::to($profile->email)->send(
                     new LeadSubmittedMail($lead)
@@ -71,10 +47,9 @@ class PublicLeadController extends Controller
                 ]);
             }
         } else {
-            Log::error('Card profile is missing or does not have an email', [
-                'card_uid'    => $card->uid,
-                'profile_id'  => $card->profile_id,
-                'profile'     => $profile,
+            Log::warning('Card profile does not have an email', [
+                'card_uid' => $card->uid,
+                'profile_id' => $profile->id,
             ]);
         }
 

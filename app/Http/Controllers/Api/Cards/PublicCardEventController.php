@@ -3,9 +3,8 @@
 namespace App\Http\Controllers\Api\Cards;
 
 use App\Http\Controllers\Controller;
-use App\Models\Card;
 use App\Models\CardEvent;
-use App\Services\Subscriptions\CardSubscriptionService;
+use App\Services\Cards\PublicCardAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -57,32 +56,9 @@ class PublicCardEventController extends Controller
         'website',
     ];
 
-    public function store(Request $request, string $uid, CardSubscriptionService $subscriptionService)
+    public function store(Request $request, string $uid, PublicCardAccessService $access)
     {
-        $card = Card::query()
-            ->where('uid', $uid)
-            ->where('status', 'active')
-            ->whereHas('user', function ($query) {
-                $query->where('is_active', true);
-            })
-            ->with(['profile.user', 'user.profile'])
-            ->firstOrFail();
-
-        $profile = $card->profile
-            ?? $card->user?->profile;
-
-        if (! $profile || ! $profile->is_public || ! $profile->user?->is_active) {
-            abort(404);
-        }
-
-        $hasActiveSubscription = $subscriptionService->isActive($profile);
-
-        if (! $hasActiveSubscription) {
-            return response()->json([
-                'message' => 'Абонаментът на тази дигитална визитка е изтекъл или не е активиран.',
-                'code' => 'SUBSCRIPTION_REQUIRED',
-            ], 403);
-        }
+        ['card' => $card, 'profile' => $profile] = $access->resolve($uid);
 
         $data = $request->validate([
             'event' => ['required', 'string', 'max:64'],
