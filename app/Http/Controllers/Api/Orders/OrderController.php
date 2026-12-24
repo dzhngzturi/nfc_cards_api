@@ -14,9 +14,20 @@ class OrderController extends Controller
 {
     public function store(StoreOrderRequest $request, OrderService $orderService, OrderConfirmationService $confirmationService)
     {
+        $user = $request->user('sanctum');
+
+        // Guests may order without credentials. A request explicitly sent
+        // with a revoked/invalid bearer token must not silently become a
+        // guest order, because the idempotency fingerprint is owner-scoped.
+        if ($request->bearerToken() !== null && $user === null) {
+            return response()->json([
+                'message' => 'Невалидна потребителска сесия. Влез отново.',
+            ], 401);
+        }
+
         $order = $orderService->create(
             $request->validated(),
-            $request->user('sanctum')
+            $user
         );
 
         return response()->json([
